@@ -1,0 +1,3514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Revenue Split Automation Tool</title>
+  <!-- Google Fonts: Plus Jakarta Sans & Outfit -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Supabase JS CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  
+  <style>
+    /* DESIGN SYSTEM & VARIABLES */
+    :root {
+      --primary-color: #1F3864; /* Dark Navy */
+      --primary-hover: #152746;
+      --bg-color: #F8FAFC; /* Slate 50 */
+      --card-bg: #FFFFFF;
+      --text-main: #0F172A; /* Slate 900 */
+      --text-muted: #64748B; /* Slate 500 */
+      --border-color: #E2E8F0; /* Slate 200 */
+      --accent-success: #10B981; /* Emerald 500 */
+      --accent-warning: #F59E0B; /* Amber 500 */
+      --accent-danger: #EF4444; /* Red 500 */
+      --accent-teal: #06B6D4; /* Teal 500 */
+      --font-display: 'Outfit', sans-serif;
+      --font-body: 'Plus Jakarta Sans', sans-serif;
+      
+      /* Member Specific Colors (assigned dynamically) */
+      --m-color-0: #10B981; --m-bg-0: #ECFDF5; --m-border-0: #A7F3D0;
+      --m-color-1: #F59E0B; --m-bg-1: #FFFBEB; --m-border-1: #FDE68A;
+      --m-color-2: #06B6D4; --m-bg-2: #ECFEFF; --m-border-2: #CFFAFE;
+      --m-color-3: #8B5CF6; --m-bg-3: #F5F3FF; --m-border-3: #DDD6FE;
+      --m-color-4: #EC4899; --m-bg-4: #FDF2F8; --m-border-4: #FBCFE8;
+      --m-color-5: #6366F1; --m-bg-5: #EEF2FF; --m-border-5: #C7D2FE;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font-body);
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      display: flex;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* UTILITIES */
+    .flex { display: flex; }
+    .align-center { align-items: center; }
+    .justify-between { justify-content: space-between; }
+    .gap-2 { gap: 0.5rem; }
+    .gap-4 { gap: 1rem; }
+    .mr-2 { margin-right: 0.5rem; }
+    .mt-4 { margin-top: 1rem; }
+    .mb-4 { margin-bottom: 1rem; }
+    .p-relative { position: relative; }
+    .text-right { text-align: right; }
+    .text-center { text-align: center; }
+    
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.25rem 0.5rem;
+      border-radius: 9999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+    .badge-success { background-color: #D1FAE5; color: #065F46; }
+    .badge-warning { background-color: #FEF3C7; color: #92400E; }
+    .badge-info { background-color: #E0F2FE; color: #075985; }
+
+    /* LAYOUT STRUCTURE */
+    .sidebar {
+      width: 260px;
+      background-color: var(--primary-color);
+      color: #FFFFFF;
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      transition: all 0.3s ease;
+      z-index: 100;
+    }
+
+    .sidebar-header {
+      padding: 1.5rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .sidebar-header h1 {
+      font-family: var(--font-display);
+      font-size: 1.2rem;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+
+    .sidebar-menu {
+      list-style: none;
+      padding: 1.5rem 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      flex-grow: 1;
+    }
+
+    .menu-item a {
+      display: flex;
+      align-items: center;
+      padding: 0.75rem 1rem;
+      color: rgba(255, 255, 255, 0.7);
+      text-decoration: none;
+      border-radius: 0.5rem;
+      font-weight: 500;
+      transition: all 0.2s ease;
+      cursor: pointer;
+    }
+
+    .menu-item.active a, .menu-item a:hover {
+      background-color: rgba(255, 255, 255, 0.1);
+      color: #FFFFFF;
+    }
+
+    .sidebar-footer {
+      padding: 1rem;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 0.8rem;
+    }
+
+    .db-status {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.5rem;
+      background: rgba(0, 0, 0, 0.2);
+      border-radius: 0.375rem;
+      margin-top: 0.5rem;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .status-dot.online { background-color: var(--accent-success); }
+    .status-dot.offline { background-color: var(--accent-warning); }
+
+    .main-layout {
+      display: flex;
+      flex-direction: column;
+      flex-grow: 1;
+      overflow-y: auto;
+      height: 100vh;
+    }
+
+    /* TOP BAR DASHBOARD WIDGET */
+    .dashboard-widget {
+      background-color: var(--primary-color);
+      color: #FFFFFF;
+      padding: 1.25rem 2rem;
+      border-bottom: 1px solid var(--border-color);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+    }
+
+    .widget-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1.5rem;
+      margin-bottom: 1rem;
+    }
+
+    .stat-card {
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 0.5rem;
+      padding: 0.75rem 1rem;
+      backdrop-filter: blur(4px);
+    }
+
+    .stat-card-title {
+      font-size: 0.75rem;
+      color: rgba(255, 255, 255, 0.6);
+      text-transform: uppercase;
+      font-weight: 600;
+      margin-bottom: 0.25rem;
+    }
+
+    .stat-card-value {
+      font-family: var(--font-display);
+      font-size: 1.3rem;
+      font-weight: 700;
+    }
+
+    .progress-container {
+      background: rgba(255, 255, 255, 0.15);
+      border-radius: 9999px;
+      height: 6px;
+      margin-top: 0.5rem;
+      overflow: hidden;
+    }
+
+    .progress-bar {
+      height: 100%;
+      background-color: var(--accent-teal);
+      border-radius: 9999px;
+      transition: width 0.4s ease;
+    }
+
+    .member-balances-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      padding-top: 0.75rem;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .member-bubble {
+      padding: 0.35rem 0.75rem;
+      border-radius: 9999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      border: 1px solid transparent;
+    }
+
+    /* CONTENT WRAPPER */
+    .content-area {
+      padding: 2rem;
+      max-width: 1400px;
+      width: 100%;
+      margin: 0 auto;
+      flex-grow: 1;
+    }
+
+    /* CARDS */
+    .card {
+      background-color: var(--card-bg);
+      border-radius: 0.75rem;
+      border: 1px solid var(--border-color);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+      margin-bottom: 2rem;
+      overflow: hidden;
+    }
+
+    .card-header {
+      padding: 1.25rem 1.5rem;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .card-header h2 {
+      font-family: var(--font-display);
+      font-size: 1.15rem;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .card-body {
+      padding: 1.5rem;
+    }
+
+    /* BUTTONS */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.5rem 1rem;
+      font-size: 0.875rem;
+      font-weight: 600;
+      border-radius: 0.375rem;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      gap: 0.5rem;
+    }
+
+    .btn-primary {
+      background-color: var(--primary-color);
+      color: #FFFFFF;
+    }
+    .btn-primary:hover {
+      background-color: var(--primary-hover);
+    }
+
+    .btn-secondary {
+      background-color: #FFFFFF;
+      border-color: var(--border-color);
+      color: var(--text-main);
+    }
+    .btn-secondary:hover {
+      background-color: #F8FAFC;
+    }
+
+    .btn-danger {
+      background-color: var(--accent-danger);
+      color: #FFFFFF;
+    }
+    .btn-danger:hover {
+      opacity: 0.9;
+    }
+
+    .btn-sm {
+      padding: 0.25rem 0.5rem;
+      font-size: 0.75rem;
+      border-radius: 0.25rem;
+    }
+
+    /* TABLES */
+    .table-responsive {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.875rem;
+    }
+
+    th {
+      background-color: #F8FAFC;
+      color: var(--text-muted);
+      font-weight: 600;
+      padding: 0.75rem 1rem;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    td {
+      padding: 1rem;
+      border-bottom: 1px solid var(--border-color);
+      color: var(--text-main);
+      vertical-align: middle;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    tr:hover td {
+      background-color: #F8FAFC;
+    }
+
+    /* FORMS */
+    .form-group {
+      margin-bottom: 1.25rem;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 0.825rem;
+      font-weight: 600;
+      color: var(--text-main);
+      margin-bottom: 0.375rem;
+    }
+
+    .form-control {
+      width: 100%;
+      padding: 0.5rem 0.75rem;
+      border-radius: 0.375rem;
+      border: 1px solid var(--border-color);
+      font-family: var(--font-body);
+      font-size: 0.875rem;
+      background-color: #FFFFFF;
+      color: var(--text-main);
+      transition: border-color 0.2s;
+    }
+
+    .form-control:focus {
+      outline: none;
+      border-color: var(--primary-color);
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 1rem;
+    }
+
+    .checkbox-group {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 1.5rem;
+    }
+
+    .checkbox-group input {
+      width: 1rem;
+      height: 1rem;
+      accent-color: var(--primary-color);
+    }
+
+    /* GRID PANELS */
+    .grid-2col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2rem;
+    }
+
+    @media (max-width: 1024px) {
+      .grid-2col {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* MODAL */
+    .modal-backdrop {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(15, 23, 42, 0.6);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 200;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+
+    .modal-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-container {
+      background: #FFFFFF;
+      border-radius: 0.75rem;
+      width: 100%;
+      max-width: 550px;
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+      transform: translateY(-20px);
+      transition: transform 0.2s ease;
+    }
+
+    .modal-backdrop.open .modal-container {
+      transform: translateY(0);
+    }
+
+    .modal-header {
+      padding: 1.25rem 1.5rem;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .modal-header h3 {
+      font-family: var(--font-display);
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+
+    .modal-body {
+      padding: 1.5rem;
+      max-height: 70vh;
+      overflow-y: auto;
+    }
+
+    .modal-footer {
+      padding: 1rem 1.5rem;
+      border-top: 1px solid var(--border-color);
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.75rem;
+    }
+
+    .close-modal {
+      border: none;
+      background: transparent;
+      font-size: 1.5rem;
+      cursor: pointer;
+      color: var(--text-muted);
+    }
+
+    /* TOAST */
+    .toast-container {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      z-index: 300;
+    }
+
+    .toast {
+      background-color: var(--primary-color);
+      color: #FFFFFF;
+      padding: 0.85rem 1.25rem;
+      border-radius: 0.5rem;
+      box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+      font-size: 0.85rem;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      animation: slideIn 0.3s ease forwards;
+    }
+
+    @keyframes slideIn {
+      from { transform: translateX(120%); }
+      to { transform: translateX(0); }
+    }
+
+    /* PAGE TABS */
+    .tab-view {
+      display: none;
+    }
+    .tab-view.active {
+      display: block;
+    }
+
+    /* SPLITS CONFIG & TOGGLES */
+    .split-item {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .toggle-container {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      cursor: pointer;
+      margin-bottom: 0.75rem;
+    }
+
+    .toggle-switch {
+      position: relative;
+      width: 44px;
+      height: 24px;
+      background-color: var(--border-color);
+      border-radius: 9999px;
+      transition: background-color 0.2s;
+    }
+
+    .toggle-switch::after {
+      content: '';
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background-color: white;
+      top: 3px;
+      left: 3px;
+      transition: transform 0.2s;
+    }
+
+    input:checked + .toggle-switch {
+      background-color: var(--accent-success);
+    }
+
+    input:checked + .toggle-switch::after {
+      transform: translateX(20px);
+    }
+
+    /* SETTLEMENT PAGE SPECIFIC */
+    .step-card {
+      border-left: 4px solid var(--primary-color);
+      padding-left: 1.25rem;
+    }
+
+    .step-number {
+      font-family: var(--font-display);
+      font-weight: 800;
+      color: var(--primary-color);
+      font-size: 1.1rem;
+      margin-bottom: 0.5rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .grand-verify-box {
+      background-color: #ECFDF5;
+      border: 1px solid #A7F3D0;
+      color: #065F46;
+      border-radius: 0.5rem;
+      padding: 1.25rem;
+      margin-top: 1.5rem;
+    }
+
+    .grand-verify-box.discrepancy {
+      background-color: #FEF2F2;
+      border: 1px solid #FCA5A5;
+      color: #991B1B;
+    }
+
+    .p-bar-label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.7);
+      margin-top: 0.25rem;
+      text-align: right;
+    }
+    
+    .diagnostics-banner {
+      background-color: #EEF2FF;
+      border: 1px solid #C7D2FE;
+      color: #3730A3;
+      padding: 0.75rem 1rem;
+      border-radius: 0.375rem;
+      margin-bottom: 1.5rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- SIDEBAR NAVIGATION -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line></svg>
+      <h1>RevSplit Auto</h1>
+    </div>
+    
+    <ul class="sidebar-menu">
+      <li class="menu-item active" id="nav-data-entry">
+        <a onclick="switchTab('data-entry')">
+          <svg class="mr-2" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+          Data Entry
+        </a>
+      </li>
+      <li class="menu-item" id="nav-settlement">
+        <a onclick="switchTab('settlement')">
+          <svg class="mr-2" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2" ry="2"></rect><line x1="12" y1="4" x2="12" y2="20"></line><line x1="2" y1="12" x2="22" y2="12"></line></svg>
+          Settlement
+        </a>
+      </li>
+      <li class="menu-item" id="nav-settings">
+        <a onclick="switchTab('settings')">
+          <svg class="mr-2" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.5 1z"></path></svg>
+          Settings
+        </a>
+      </li>
+      <li class="menu-item" id="nav-history">
+        <a onclick="switchTab('history')">
+          <svg class="mr-2" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+          History
+        </a>
+      </li>
+    </ul>
+
+    <!-- SIDEBAR FOOTER (DB CONFIG BUTTON & STATUS) -->
+    <div class="sidebar-footer">
+      <button class="btn btn-secondary btn-sm w-100" onclick="openDbSettingsModal()" style="width: 100%; margin-bottom: 0.5rem;">
+        Database Settings
+      </button>
+      <div class="db-status">
+        <span>Backend Status:</span>
+        <div class="flex align-center gap-2">
+          <span class="status-dot offline" id="db-status-dot"></span>
+          <span id="db-status-text" style="font-weight: 600;">Offline</span>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN AREA -->
+  <main class="main-layout">
+    
+    <!-- DASHBOARD STICKY WIDGET -->
+    <div class="dashboard-widget">
+      <div class="widget-grid">
+        <div class="stat-card">
+          <div class="stat-card-title">Expected Revenue</div>
+          <div class="stat-card-value" id="dash-expected">₹0.00</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-title">Total Received (Ledger)</div>
+          <div class="stat-card-value" id="dash-received">₹0.00</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-title">Pending Payments</div>
+          <div class="stat-card-value" id="dash-pending">₹0.00</div>
+          <div class="progress-container">
+            <div class="progress-bar" id="dash-clearance-bar" style="width: 0%"></div>
+          </div>
+          <div class="p-bar-label" id="dash-clearance-pct">0% Cleared</div>
+        </div>
+      </div>
+      
+      <div class="member-balances-row" id="dash-members-balances">
+        <!-- Bubbles injected dynamically -->
+      </div>
+    </div>
+
+    <!-- MAIN SCROLLABLE CONTENT -->
+    <div class="content-area">
+      
+      <!-- Diagnostics Notification Banner -->
+      <div class="diagnostics-banner" id="diag-banner" style="display: none;">
+        <span>Diagnostics: Calculation engine checks are running...</span>
+        <button class="btn btn-secondary btn-sm" onclick="runDiagnostics(true)">Run Diagnostics</button>
+      </div>
+
+      <!-- DATA ENTRY VIEW -->
+      <section class="tab-view active" id="view-data-entry">
+        <!-- Cycle Management Bar -->
+        <div class="card">
+          <div class="card-header">
+            <h2>Current Working Cycle</h2>
+            <div class="flex gap-2">
+              <select class="form-control" id="cycle-select" onchange="changeWorkingCycle(this.value)" style="width: auto; min-width: 200px;">
+                <!-- Cycles injected dynamically -->
+              </select>
+              <button class="btn btn-primary" onclick="openCycleModal()">
+                + New Cycle
+              </button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="flex justify-between align-center" id="cycle-meta-info">
+              <div>
+                <strong>Status:</strong> <span class="badge" id="cycle-status-badge">None</span>
+                <span style="margin-left: 1.5rem;" id="cycle-dates-span">Dates: --</span>
+              </div>
+              <div id="cycle-archive-banner" style="display: none; color: var(--accent-danger); font-weight: bold;">
+                [READ ONLY MODE - Settled & Archived]
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Courses & Expenses & Ledger columns -->
+        <div class="grid-2col">
+          <div>
+            <!-- COURSES SECTION -->
+            <div class="card">
+              <div class="card-header">
+                <h2>Courses Section</h2>
+              </div>
+              <div class="card-body">
+                <div class="form-group">
+                  <label for="courses-total-input">Total Course Revenue (₹)</label>
+                  <input type="number" class="form-control" id="courses-total-input" oninput="saveCoursesTotal(this.value)" placeholder="Enter total courses revenue">
+                  <small class="text-muted" style="margin-top: 0.25rem; display: block;">Splits will apply automatically from Settings (Courses Category).</small>
+                </div>
+              </div>
+            </div>
+
+            <!-- PROJECTS SECTION -->
+            <div class="card">
+              <div class="card-header">
+                <h2>Projects</h2>
+                <button class="btn btn-secondary btn-sm" onclick="openProjectModal('projects')" id="add-proj-btn">+ Add Project</button>
+              </div>
+              <div class="table-responsive">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Project Name</th>
+                      <th>Instructor</th>
+                      <th>Amount (₹)</th>
+                      <th>Split Mode</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="projects-table-body">
+                    <!-- Dynamic -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- GUIDED PROJECTS SECTION -->
+            <div class="card">
+              <div class="card-header">
+                <h2>Guided Projects</h2>
+                <button class="btn btn-secondary btn-sm" onclick="openProjectModal('guided')" id="add-guided-btn">+ Add Guided Project</button>
+              </div>
+              <div class="table-responsive">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Guided Project Name</th>
+                      <th>Instructor</th>
+                      <th>Amount (₹)</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="guided-table-body">
+                    <!-- Dynamic -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- EXPENSES SECTION -->
+            <div class="card">
+              <div class="card-header">
+                <h2>Expenses & Reimbursements</h2>
+                <button class="btn btn-secondary btn-sm" onclick="openExpenseModal()" id="add-exp-btn">+ Add Expense</button>
+              </div>
+              <div class="table-responsive">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Description</th>
+                      <th>Amount (₹)</th>
+                      <th>Fund Deducted</th>
+                      <th>Paid By</th>
+                      <th>Reimburse?</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="expenses-table-body">
+                    <!-- Dynamic -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <!-- LIVE ACCOUNT LEDGER FORM -->
+            <div class="card">
+              <div class="card-header">
+                <h2>Ledger Entry Form</h2>
+              </div>
+              <div class="card-body">
+                <form id="ledger-form" onsubmit="handleLedgerSubmit(event)">
+                  <div class="form-row">
+                    <div class="form-group">
+                      <label for="ledger-received-by">Who Received It</label>
+                      <select class="form-control" id="ledger-received-by" required>
+                        <!-- Injected -->
+                      </select>
+                    </div>
+                    <div class="form-group">
+                      <label for="ledger-amount">Amount (₹)</label>
+                      <input type="number" class="form-control" id="ledger-amount" required placeholder="Amount received">
+                    </div>
+                  </div>
+                  <div class="form-row">
+                    <div class="form-group">
+                      <label for="ledger-linked-entry">From Which Project/Course</label>
+                      <select class="form-control" id="ledger-linked-entry">
+                        <!-- Injected -->
+                      </select>
+                    </div>
+                    <div class="form-group">
+                      <label for="ledger-date">Payment Date</label>
+                      <input type="date" class="form-control" id="ledger-date" required>
+                    </div>
+                  </div>
+                  <div class="form-group">
+                    <label for="ledger-note">Note (optional)</label>
+                    <input type="text" class="form-control" id="ledger-note" placeholder="e.g. Rachana 2nd installment">
+                  </div>
+                  <button type="submit" class="btn btn-primary w-100" style="width: 100%;" id="save-ledger-btn">Save Ledger Entry</button>
+                </form>
+              </div>
+            </div>
+
+            <!-- LEDGER VIEW PER MEMBER -->
+            <div class="card">
+              <div class="card-header">
+                <h2>Account Ledger Entries</h2>
+              </div>
+              <div class="table-responsive">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Member</th>
+                      <th>Source Entry</th>
+                      <th>Amount (₹)</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="ledger-table-body">
+                    <!-- Dynamic -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- PENDING PAYMENTS TRACKER -->
+            <div class="card">
+              <div class="card-header">
+                <h2>Pending Payments Tracker</h2>
+              </div>
+              <div class="card-body" id="pending-tracker-container" style="display: flex; flex-direction: column; gap: 1rem;">
+                <!-- Progress bars per project injected dynamically -->
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SETTLEMENT VIEW -->
+      <section class="tab-view" id="view-settlement">
+        <div class="card">
+          <div class="card-header">
+            <h2>Cycle Settlement Calculations</h2>
+            <div class="flex gap-2">
+              <button class="btn btn-secondary" onclick="exportSettlementToCSV()">Export to Excel</button>
+              <button class="btn btn-primary" id="settle-cycle-action-btn" onclick="triggerSettleAndArchive()">Settle & Archive Cycle</button>
+            </div>
+          </div>
+          <div class="card-body">
+            
+            <!-- STEP 1 -->
+            <div class="card step-card mb-4">
+              <div class="step-number">Step 1 — Starting positions</div>
+              <div class="table-responsive mt-4">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Member</th>
+                      <th>Account Balance Received</th>
+                      <th>Gross Earned</th>
+                      <th>Net Payout (after retention)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="settle-step1-body">
+                    <!-- Dynamic -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- STEP 2 -->
+            <div class="card step-card mb-4">
+              <div class="step-number">Step 2 — Expense reimbursements</div>
+              <div class="card-body">
+                <div id="settle-step2-reimbursements-list" style="margin-bottom: 1rem; line-height: 1.6;">
+                  <!-- Dynamic text -->
+                </div>
+                <strong>Updated Balances (Starting + Reimbursement):</strong>
+                <div class="table-responsive mt-4">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Member</th>
+                        <th>Original Balance</th>
+                        <th>Reimbursements Owed</th>
+                        <th>Updated Balance</th>
+                      </tr>
+                    </thead>
+                    <tbody id="settle-step2-body">
+                      <!-- Dynamic -->
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <!-- STEP 3 -->
+            <div class="card step-card mb-4">
+              <div class="step-number">Step 3 — Transfers</div>
+              <div class="card-body">
+                <div id="settle-payer-banner" class="badge badge-info" style="font-size: 0.9rem; padding: 0.5rem 1rem; margin-bottom: 1rem;">
+                  Payer: --
+                </div>
+                <div id="settle-step3-transfers-list" style="line-height: 1.8; display: flex; flex-direction: column; gap: 0.5rem;">
+                  <!-- Dynamic list of transfers -->
+                </div>
+              </div>
+            </div>
+
+            <!-- STEP 4 -->
+            <div class="card step-card mb-4">
+              <div class="step-number">Step 4 — Final balances</div>
+              <div class="table-responsive mt-4">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Member</th>
+                      <th>Expected Net Payout</th>
+                      <th>Actual Take-Home Cash</th>
+                      <th>Company Pool Held</th>
+                      <th>Status Check</th>
+                    </tr>
+                  </thead>
+                  <tbody id="settle-step4-body">
+                    <!-- Dynamic -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- STEP 5 -->
+            <div class="card step-card mb-4">
+              <div class="step-number">Step 5 — Grand verification</div>
+              <div id="settle-step5-verification" class="grand-verify-box">
+                <!-- Verification message -->
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </section>
+
+      <!-- SETTINGS VIEW -->
+      <section class="tab-view" id="view-settings">
+        <!-- MEMBERS TABLE -->
+        <div class="card">
+          <div class="card-header">
+            <h2>Members Registry</h2>
+            <button class="btn btn-primary" onclick="openMemberModal()">+ Add Member</button>
+          </div>
+          <div class="table-responsive">
+            <table>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Role</th>
+                  <th>Payment Receiver (yes/no)</th>
+                  <th>Holds Company Funds</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="members-table-body">
+                <!-- Dynamic -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- GLOBAL RETENTION % -->
+        <div class="card">
+          <div class="card-header">
+            <h2>Global Retention</h2>
+          </div>
+          <div class="card-body">
+            <div class="form-group" style="max-width: 300px;">
+              <label for="settings-retention-pct">Company Retention Percentage (%)</label>
+              <div class="flex gap-2">
+                <input type="number" class="form-control" id="settings-retention-pct" placeholder="e.g. 15" min="0" max="100">
+                <button class="btn btn-primary" onclick="saveRetentionPct()">Save</button>
+              </div>
+              <small class="text-muted mt-4" style="display:block;">This percentage is deducted from every member's gross earnings to fund the company pool.</small>
+            </div>
+          </div>
+        </div>
+
+        <!-- CATEGORY SPLIT SETTINGS -->
+        <div class="card">
+          <div class="card-header">
+            <h2>Category Split Settings</h2>
+          </div>
+          <div class="card-body">
+            <div class="grid-2col">
+              <!-- Courses Split Card -->
+              <div class="card" style="margin-bottom:0;">
+                <div class="card-header">
+                  <h2>Courses Category splits</h2>
+                  <span class="badge badge-success" id="courses-validation-badge">Sum: 100%</span>
+                </div>
+                <div class="card-body" id="courses-splits-container">
+                  <!-- Inputs dynamically generated per member -->
+                </div>
+              </div>
+              
+              <!-- Guided Projects Split Card -->
+              <div class="card" style="margin-bottom:0;">
+                <div class="card-header">
+                  <h2>Guided Projects splits</h2>
+                  <span class="badge badge-success" id="guided-validation-badge">Sum: 100%</span>
+                </div>
+                <div class="card-body" id="guided-splits-container">
+                  <!-- Inputs dynamically generated per member -->
+                </div>
+              </div>
+            </div>
+
+            <!-- Projects Default Split Card -->
+            <div class="card" style="margin-top: 2rem; margin-bottom: 0;">
+              <div class="card-header">
+                <h2>Projects Default splits</h2>
+                <span class="badge badge-success" id="projects-validation-badge">Sum: 100%</span>
+              </div>
+              <div class="card-body" id="projects-splits-container">
+                <!-- Inputs dynamically generated per member -->
+              </div>
+            </div>
+            
+            <div class="mt-4 flex justify-between align-center">
+              <span id="splits-save-warning" style="color: var(--accent-danger); font-weight: 600; display:none;">
+                Validation Warning: Splits must sum to 100% before saving.
+              </span>
+              <button class="btn btn-primary" style="margin-left: auto;" id="save-splits-btn" onclick="saveCategorySplits()">
+                Save All Category Splits
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- EXPENSE FUNDS -->
+        <div class="card">
+          <div class="card-header">
+            <h2>Expense Funds Definition</h2>
+            <button class="btn btn-primary" onclick="openFundModal()">+ Create Fund</button>
+          </div>
+          <div class="table-responsive">
+            <table>
+              <thead>
+                <tr>
+                  <th>Fund Name</th>
+                  <th>Opening Balance (₹)</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="funds-table-body">
+                <!-- Dynamic -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- HISTORY VIEW -->
+      <section class="tab-view" id="view-history">
+        <div class="card">
+          <div class="card-header">
+            <h2>Settlement History Registry</h2>
+          </div>
+          <div class="table-responsive">
+            <table>
+              <thead>
+                <tr>
+                  <th>Cycle Name</th>
+                  <th>Settlement Date</th>
+                  <th>Total Client Revenue</th>
+                  <th>Company Pool Saved</th>
+                  <th>Verification Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="history-table-body">
+                <!-- Dynamic -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- DB CONFIG MODAL -->
+  <div class="modal-backdrop" id="modal-db-settings">
+    <div class="modal-container">
+      <div class="modal-header">
+        <h3>Backend Supabase Connection</h3>
+        <button class="close-modal" onclick="closeModal('modal-db-settings')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="db-url-input">Supabase Project URL</label>
+          <input type="text" class="form-control" id="db-url-input" placeholder="https://xxxxxxxx.supabase.co">
+        </div>
+        <div class="form-group">
+          <label for="db-key-input">Supabase Anon Key</label>
+          <input type="password" class="form-control" id="db-key-input" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...">
+        </div>
+        <p style="font-size: 0.8rem; color: var(--text-muted); line-height: 1.5;">
+          Enter your Supabase database parameters to connect your live backend. If left blank, the application will fallback to <strong>Offline Demo Mode</strong> which stores all details inside your local web browser.
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="setOfflineMode()">Use Offline Demo</button>
+        <button class="btn btn-primary" onclick="saveDbSettings()">Connect & Reload</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CYCLE MODAL -->
+  <div class="modal-backdrop" id="modal-cycle">
+    <div class="modal-container">
+      <div class="modal-header">
+        <h3>Create New Cycle</h3>
+        <button class="close-modal" onclick="closeModal('modal-cycle')">&times;</button>
+      </div>
+      <form id="cycle-form" onsubmit="handleCycleSubmit(event)">
+        <div class="modal-body">
+          <div class="form-group">
+            <label for="cycle-name">Cycle Name</label>
+            <input type="text" class="form-control" id="cycle-name" required placeholder="e.g. Cycle - June 2026">
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="cycle-start-date">Start Date</label>
+              <input type="date" class="form-control" id="cycle-start-date" required>
+            </div>
+            <div class="form-group">
+              <label for="cycle-end-date">End Date (Optional)</label>
+              <input type="date" class="form-control" id="cycle-end-date">
+            </div>
+          </div>
+          <p style="font-size: 0.8rem; color: var(--text-muted); line-height: 1.5; margin-top: 0.5rem;">
+            Creating a new cycle will copy the registered members, category splits, and rollover the remaining balances of active expense funds from the most recent settled cycle automatically.
+          </p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('modal-cycle')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Create Cycle</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MEMBER MODAL -->
+  <div class="modal-backdrop" id="modal-member">
+    <div class="modal-container">
+      <div class="modal-header">
+        <h3 id="member-modal-title">Register Member</h3>
+        <button class="close-modal" onclick="closeModal('modal-member')">&times;</button>
+      </div>
+      <form id="member-form" onsubmit="handleMemberSubmit(event)">
+        <input type="hidden" id="member-edit-id">
+        <div class="modal-body">
+          <div class="form-group">
+            <label for="member-name">Member Name</label>
+            <input type="text" class="form-control" id="member-name" required placeholder="Name of team member">
+          </div>
+          <div class="form-group">
+            <label for="member-role">Role</label>
+            <input type="text" class="form-control" id="member-role" placeholder="e.g. Instructor, Coordinator">
+          </div>
+          
+          <div class="checkbox-group">
+            <input type="checkbox" id="member-is-receiver">
+            <label for="member-is-receiver">Payment Receiver (replaces physical account balance entries)</label>
+          </div>
+          
+          <div class="checkbox-group">
+            <input type="checkbox" id="member-is-company-holder" onchange="validateCompanyHolderToggle(this)">
+            <label for="member-is-company-holder">Holds Company Funds (only one member can hold these funds)</label>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('modal-member')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Member</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- FUND MODAL -->
+  <div class="modal-backdrop" id="modal-fund">
+    <div class="modal-container">
+      <div class="modal-header">
+        <h3>Define Expense Fund</h3>
+        <button class="close-modal" onclick="closeModal('modal-fund')">&times;</button>
+      </div>
+      <form id="fund-form" onsubmit="handleFundSubmit(event)">
+        <div class="modal-body">
+          <div class="form-group">
+            <label for="fund-name-input">Fund Name</label>
+            <input type="text" class="form-control" id="fund-name-input" required placeholder="e.g. Old Company Balance, Petty Cash">
+          </div>
+          <div class="form-group">
+            <label for="fund-opening-balance">Opening Balance (₹)</label>
+            <input type="number" class="form-control" id="fund-opening-balance" required placeholder="0.00">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('modal-fund')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Create Fund</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- PROJECT/ENTRY MODAL -->
+  <div class="modal-backdrop" id="modal-project">
+    <div class="modal-container">
+      <div class="modal-header">
+        <h3 id="project-modal-title">Add Project</h3>
+        <button class="close-modal" onclick="closeModal('modal-project')">&times;</button>
+      </div>
+      <form id="project-form" onsubmit="handleProjectSubmit(event)">
+        <input type="hidden" id="project-category">
+        <input type="hidden" id="project-edit-id">
+        <div class="modal-body">
+          <div class="form-group">
+            <label for="project-name-input">Project Name</label>
+            <input type="text" class="form-control" id="project-name-input" required placeholder="Project name">
+          </div>
+          
+          <div class="form-row">
+            <div class="form-group">
+              <label for="project-instructor">Assigned Instructor</label>
+              <select class="form-control" id="project-instructor" required>
+                <!-- Injected -->
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="project-amount">Amount (₹)</label>
+              <input type="number" class="form-control" id="project-amount" required placeholder="Project value">
+            </div>
+          </div>
+
+          <!-- SPLIT OVERRIDES (Only visible for Projects) -->
+          <div id="project-split-overrides-section" style="display:none; margin-top: 1rem;">
+            <label class="toggle-container">
+              <input type="checkbox" id="project-override-toggle" onchange="toggleProjectOverride(this.checked)" style="display:none;">
+              <div class="toggle-switch"></div>
+              <span>Override default category split?</span>
+            </label>
+            
+            <div id="project-override-splits-container" style="display:none; padding: 0.75rem; border: 1px solid var(--border-color); border-radius: 0.375rem; background: #F8FAFC;">
+              <h4 style="font-size: 0.8rem; margin-bottom: 0.5rem; text-transform: uppercase; color: var(--text-muted);">Override Shares (%)</h4>
+              <div id="project-override-inputs"></div>
+              <div class="badge badge-warning" id="project-override-validation" style="margin-top: 0.5rem;">Sum: 0%</div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('modal-project')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Project</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- EXPENSE MODAL -->
+  <div class="modal-backdrop" id="modal-expense">
+    <div class="modal-container">
+      <div class="modal-header">
+        <h3>Record Expense</h3>
+        <button class="close-modal" onclick="closeModal('modal-expense')">&times;</button>
+      </div>
+      <form id="expense-form" onsubmit="handleExpenseSubmit(event)">
+        <div class="modal-body">
+          <div class="form-group">
+            <label for="expense-desc">Description</label>
+            <input type="text" class="form-control" id="expense-desc" required placeholder="e.g. Server Hosting Fees">
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="expense-amount">Amount (₹)</label>
+              <input type="number" class="form-control" id="expense-amount" required placeholder="0.00">
+            </div>
+            <div class="form-group">
+              <label for="expense-paid-by">Paid By (Who fronted this?)</label>
+              <select class="form-control" id="expense-paid-by" required>
+                <!-- Injected -->
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="expense-fund">Fund to Deduct From</label>
+              <select class="form-control" id="expense-fund" required>
+                <!-- Injected -->
+              </select>
+            </div>
+            <div class="checkbox-group">
+              <input type="checkbox" id="expense-reimbursable" checked>
+              <label for="expense-reimbursable">Reimbursable (paid-by member gets refunded)</label>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('modal-expense')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Expense</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION CONTAINER -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <!-- APPLICATION LOGIC SCRIPT -->
+  <script>
+    // -------------------------------------------------------------
+    // PURE JS CALCULATION ENGINE
+    // -------------------------------------------------------------
+    function calculateSettlement(state) {
+      const retentionPct = Number(state.retentionPct || 0);
+      const members = state.members || [];
+      const categorySplits = state.categorySplits || [];
+      const entries = state.entries || [];
+      const entrySplits = state.entrySplits || [];
+      const ledgerEntries = state.ledgerEntries || [];
+      const funds = state.funds || [];
+      const expenses = state.expenses || [];
+
+      // 1. Calculate physical account balance received per member from ledger
+      const memberBalances = {};
+      members.forEach(m => {
+        memberBalances[m.id] = 0;
+      });
+      ledgerEntries.forEach(le => {
+        if (memberBalances[le.received_by_member_id] !== undefined) {
+          memberBalances[le.received_by_member_id] += Number(le.amount || 0);
+        }
+      });
+
+      // 2. Map category splits by category and member
+      const splitsMap = {}; 
+      categorySplits.forEach(s => {
+        if (!splitsMap[s.category]) splitsMap[s.category] = {};
+        splitsMap[s.category][s.member_id] = Number(s.share_pct || 0);
+      });
+
+      // Map entry split overrides
+      const overridesMap = {}; 
+      entrySplits.forEach(os => {
+        if (!overridesMap[os.entry_id]) overridesMap[os.entry_id] = {};
+        overridesMap[os.entry_id][os.member_id] = Number(os.share_pct_override || 0);
+      });
+
+      // Calculate gross_earned for each member
+      const grossEarned = {};
+      members.forEach(m => {
+        grossEarned[m.id] = 0;
+      });
+
+      let totalRevenue = 0;
+
+      entries.forEach(entry => {
+        const amount = Number(entry.amount || 0);
+        totalRevenue += amount;
+
+        if (entry.category === 'courses') {
+          const splits = splitsMap['courses'] || {};
+          members.forEach(m => {
+            const pct = splits[m.id] || 0;
+            grossEarned[m.id] += amount * (pct / 100);
+          });
+        } else if (entry.category === 'guided') {
+          const splits = splitsMap['guided'] || {};
+          members.forEach(m => {
+            const pct = splits[m.id] || 0;
+            grossEarned[m.id] += amount * (pct / 100);
+          });
+        } else if (entry.category === 'projects') {
+          const overrides = overridesMap[entry.id];
+          if (overrides && Object.keys(overrides).length > 0) {
+            members.forEach(m => {
+              const pct = overrides[m.id] || 0;
+              grossEarned[m.id] += amount * (pct / 100);
+            });
+          } else {
+            const splits = splitsMap['projects'] || {};
+            members.forEach(m => {
+              const pct = splits[m.id] || 0;
+              grossEarned[m.id] += amount * (pct / 100);
+            });
+          }
+        }
+      });
+
+      // 3. Calculate retention and net payout
+      const retentions = {};
+      const netPayouts = {};
+      let companyPoolNew = 0;
+
+      members.forEach(m => {
+        const gross = grossEarned[m.id];
+        const retention = gross * (retentionPct / 100);
+        const netPayout = gross - retention;
+
+        retentions[m.id] = retention;
+        netPayouts[m.id] = netPayout;
+        companyPoolNew += retention;
+      });
+
+      // 4. Identify Payer
+      let payerId = null;
+      let maxBalance = -Infinity;
+      members.forEach(m => {
+        const bal = memberBalances[m.id] || 0;
+        if (bal > maxBalance) {
+          maxBalance = bal;
+          payerId = m.id;
+        }
+      });
+
+      // 5. Resolve expenses
+      const fundBalances = {};
+      funds.forEach(f => {
+        fundBalances[f.name] = Number(f.opening_balance || 0);
+      });
+
+      const reimbursementsOwed = {};
+      members.forEach(m => {
+        reimbursementsOwed[m.id] = 0;
+      });
+
+      expenses.forEach(exp => {
+        const amt = Number(exp.amount || 0);
+        // Deduct from fund
+        if (fundBalances[exp.fund_name] !== undefined) {
+          fundBalances[exp.fund_name] -= amt;
+        } else {
+          fundBalances[exp.fund_name] = -amt; 
+        }
+
+        // Reimbursement
+        if (exp.reimbursable && exp.paid_by_member_id) {
+          if (reimbursementsOwed[exp.paid_by_member_id] !== undefined) {
+            reimbursementsOwed[exp.paid_by_member_id] += amt;
+          }
+        }
+      });
+
+      // Calculate adjusted starting balances for redistribution
+      const adjustedBalances = {};
+      members.forEach(m => {
+        adjustedBalances[m.id] = (memberBalances[m.id] || 0) - (reimbursementsOwed[m.id] || 0);
+      });
+
+      // Identify company holder
+      const companyHolder = members.find(m => m.is_company_holder) || null;
+      const companyHolderId = companyHolder ? companyHolder.id : null;
+
+      // 6. Calculate Transfers
+      const transfers = [];
+      const transferDetails = {};
+      members.forEach(m => {
+        transferDetails[m.id] = 0;
+      });
+
+      let totalTransfersSent = 0;
+
+      // Company holder receives: company_pool_new + remaining fund balance
+      let sumRemainingFunds = 0;
+      Object.keys(fundBalances).forEach(k => {
+        sumRemainingFunds += fundBalances[k];
+      });
+      const companyHolderReceives = companyPoolNew + sumRemainingFunds;
+
+      // Calculate standard members' transfers needed (net payout - adjusted balance)
+      members.forEach(m => {
+        if (m.id === payerId) return;
+
+        if (m.id === companyHolderId) {
+          // Company holder transfer calculation
+          const netTransferToCompanyHolder = companyHolderReceives - adjustedBalances[m.id];
+          if (netTransferToCompanyHolder > 0) {
+            transfers.push({
+              from: payerId,
+              to: m.id,
+              amount: netTransferToCompanyHolder,
+              type: 'company_pool',
+              description: `${m.name} (Company Holder) receives ₹${netTransferToCompanyHolder.toFixed(2)} (Target ₹${companyHolderReceives.toFixed(2)} - Held ₹${adjustedBalances[m.id].toFixed(2)})`
+            });
+            totalTransfersSent += netTransferToCompanyHolder;
+            transferDetails[m.id] += netTransferToCompanyHolder;
+          } else if (netTransferToCompanyHolder < 0) {
+            // Negative transfer means Company Holder transfers excess back to Payer
+            const refund = Math.abs(netTransferToCompanyHolder);
+            transfers.push({
+              from: m.id,
+              to: payerId,
+              amount: refund,
+              type: 'company_pool_refund',
+              description: `${m.name} transfers excess ₹${refund.toFixed(2)} back to Payer (Target ₹${companyHolderReceives.toFixed(2)} - Held ₹${adjustedBalances[m.id].toFixed(2)})`
+            });
+            totalTransfersSent -= refund; // reduces payer's net outflow
+            transferDetails[m.id] -= refund;
+          }
+        } else {
+          // Standard member payout offset
+          const transferNeeded = netPayouts[m.id] - adjustedBalances[m.id];
+          if (transferNeeded > 0) {
+            transfers.push({
+              from: payerId,
+              to: m.id,
+              amount: transferNeeded,
+              type: 'member_net_payout',
+              description: `${m.name} receives ₹${transferNeeded.toFixed(2)} (Payout ₹${netPayouts[m.id].toFixed(2)} - Held ₹${adjustedBalances[m.id].toFixed(2)})`
+            });
+            totalTransfersSent += transferNeeded;
+            transferDetails[m.id] += transferNeeded;
+          } else if (transferNeeded < 0) {
+            // Member transfers surplus back to Payer
+            const refund = Math.abs(transferNeeded);
+            transfers.push({
+              from: m.id,
+              to: payerId,
+              amount: refund,
+              type: 'member_payout_refund',
+              description: `${m.name} transfers surplus ₹${refund.toFixed(2)} back to Payer (Payout ₹${netPayouts[m.id].toFixed(2)} - Held ₹${adjustedBalances[m.id].toFixed(2)})`
+            });
+            totalTransfersSent -= refund;
+            transferDetails[m.id] -= refund;
+          }
+        }
+      });
+
+      // 7. Calculate Payer's final take-home
+      let payerFinalTakeHome = 0;
+      if (payerId) {
+        const payerPhys = memberBalances[payerId] || 0;
+        const payerReimb = reimbursementsOwed[payerId] || 0;
+        payerFinalTakeHome = payerPhys + payerReimb - totalTransfersSent;
+      }
+
+      // 8. Verification
+      const totalNetPayouts = Object.values(netPayouts).reduce((a, b) => a + b, 0);
+      const grandTotalDistributed = totalNetPayouts + companyPoolNew;
+      const verificationDiff = Math.abs(grandTotalDistributed - totalRevenue);
+      const isVerified = verificationDiff < 0.05;
+
+      // Payer's take-home must equal their net_payout (or adjusted expected if payer is company holder)
+      let payerMatches = false;
+      if (payerId) {
+        if (payerId === companyHolderId) {
+          let openingFundsTotal = 0;
+          funds.forEach(f => {
+            openingFundsTotal += Number(f.opening_balance || 0);
+          });
+          const expectedPayerTakeHome = netPayouts[payerId] + companyHolderReceives - openingFundsTotal;
+          payerMatches = Math.abs(payerFinalTakeHome - expectedPayerTakeHome) < 0.05;
+        } else {
+          const expectedPayerTakeHome = netPayouts[payerId];
+          payerMatches = Math.abs(payerFinalTakeHome - expectedPayerTakeHome) < 0.05;
+        }
+      }
+
+      return {
+        memberBalances,
+        grossEarned,
+        retentions,
+        netPayouts,
+        companyPoolNew,
+        payerId,
+        fundBalances,
+        reimbursementsOwed,
+        adjustedBalances,
+        transfers,
+        transferDetails,
+        payerFinalTakeHome,
+        companyHolderReceives,
+        totalRevenue,
+        totalNetPayouts,
+        grandTotalDistributed,
+        verificationDiff,
+        isVerified,
+        payerMatches
+      };
+    }
+
+    // -------------------------------------------------------------
+    // LOCAL TESTING DIAGNOSTICS FOR PURE JS CALCULATIONS
+    // -------------------------------------------------------------
+    function runDiagnostics(showToast = false) {
+      console.log("Running diagnostics on calculateSettlement...");
+      
+      const mockState = {
+        retentionPct: 15,
+        members: [
+          { id: "m1", name: "Yasmeen", role: "Instructor", is_account_holder: true, is_company_holder: true },
+          { id: "m2", name: "Rachana", role: "Instructor", is_account_holder: true, is_company_holder: false },
+          { id: "m3", name: "Chethan", role: "Coordinator", is_account_holder: false, is_company_holder: false }
+        ],
+        categorySplits: [
+          { category: "courses", member_id: "m1", share_pct: 50 },
+          { category: "courses", member_id: "m2", share_pct: 50 },
+          { category: "projects", member_id: "m1", share_pct: 90 },
+          { category: "projects", member_id: "m2", share_pct: 10 },
+          { category: "guided", member_id: "m1", share_pct: 100 }
+        ],
+        entries: [
+          { id: "e1", category: "courses", name: "Courses Total", amount: 10000 },
+          { id: "e2", category: "projects", name: "Client Website", amount: 20000, instructor_member_id: "m1" },
+          { id: "e3", category: "projects", name: "Custom Script", amount: 5000, instructor_member_id: "m2" } // uses default split (90/10)
+        ],
+        ledgerEntries: [
+          { received_by_member_id: "m1", amount: 25000 },
+          { received_by_member_id: "m2", amount: 10000 }
+        ],
+        funds: [
+          { name: "Old Company Balance", opening_balance: 50000 }
+        ],
+        expenses: [
+          { description: "Server hosting", amount: 2000, paid_by_member_id: "m2", fund_name: "Old Company Balance", reimbursable: true }
+        ]
+      };
+
+      const result = calculateSettlement(mockState);
+      
+      // Assertions
+      const checks = {
+        totalRevenue: result.totalRevenue === 35000,
+        netPayoutsSum: Math.abs(result.totalNetPayouts - 29750) < 0.01,
+        companyPool: result.companyPoolNew === 5250,
+        payer: result.payerId === "m1",
+        reimbursements: result.reimbursementsOwed["m2"] === 2000,
+        verified: result.isVerified === true,
+        payerMatches: result.payerMatches === true
+      };
+
+      const allPassed = Object.values(checks).every(v => v);
+      console.log("Diagnostics report:", checks, "Passed:", allPassed);
+
+      if (showToast) {
+        if (allPassed) {
+          triggerToast("✓ Diagnostic tests passed! Calculation Engine verified.");
+        } else {
+          triggerToast("✗ Diagnostic tests failed! Check developer console.");
+        }
+      }
+      return allPassed;
+    }
+
+    // -------------------------------------------------------------
+    // DATABASE / LOCAL STORAGE DUAL MODE SERVICE
+    // -------------------------------------------------------------
+    const DB_STORAGE_KEY_URL = 'supabase_url';
+    const DB_STORAGE_KEY_KEY = 'supabase_key';
+
+    let db = null;
+    let isOffline = true;
+
+    // Check localStorage fallback schemas
+    function getLocalStorage(key, defaultVal = []) {
+      const data = localStorage.getItem(key);
+      return data ? JSON.parse(data) : defaultVal;
+    }
+
+    function setLocalStorage(key, val) {
+      localStorage.setItem(key, JSON.stringify(val));
+    }
+
+    // Initialize mock database seeds if local storage is empty
+    function initializeOfflineSeeds() {
+      if (!localStorage.getItem('off_members')) {
+        setLocalStorage('off_members', [
+          { id: "m-1", name: "Yasmeen", role: "Co-founder & Instructor", is_account_holder: true, is_company_holder: true, created_at: new Date().toISOString() },
+          { id: "m-2", name: "Rachana", role: "Instructor", is_account_holder: true, is_company_holder: false, created_at: new Date().toISOString() },
+          { id: "m-3", name: "Chethan", role: "Operations Lead", is_account_holder: false, is_company_holder: false, created_at: new Date().toISOString() }
+        ]);
+        setLocalStorage('off_settings', { id: "s-1", retention_pct: 15, updated_at: new Date().toISOString() });
+        setLocalStorage('off_splits', [
+          { id: "cs-1", category: "courses", member_id: "m-1", share_pct: 65 },
+          { id: "cs-2", category: "courses", member_id: "m-2", share_pct: 35 },
+          { id: "cs-3", category: "projects", member_id: "m-1", share_pct: 90 },
+          { id: "cs-4", category: "projects", member_id: "m-2", share_pct: 10 },
+          { id: "cs-5", category: "guided", member_id: "m-2", share_pct: 100 }
+        ]);
+        setLocalStorage('off_cycles', [
+          { id: "cy-1", name: "Cycle - May 2026", start_date: "2026-05-01", end_date: "2026-05-31", status: "open", created_at: new Date().toISOString() }
+        ]);
+        setLocalStorage('off_entries', [
+          { id: "e-1", cycle_id: "cy-1", category: "courses", name: "Courses Total Share", amount: 45000, instructor_member_id: null },
+          { id: "e-2", cycle_id: "cy-1", category: "projects", name: "Enterprise Portal Dev", amount: 75000, instructor_member_id: "m-1" }
+        ]);
+        setLocalStorage('off_entry_splits', []);
+        setLocalStorage('off_funds', [
+          { id: "fd-1", cycle_id: "cy-1", name: "Old Company Balance", opening_balance: 120000, created_at: new Date().toISOString() }
+        ]);
+        setLocalStorage('off_expenses', [
+          { id: "ex-1", cycle_id: "cy-1", description: "AWS Servers hosting", amount: 8500, paid_by_member_id: "m-2", fund_name: "Old Company Balance", reimbursable: true, created_at: new Date().toISOString() }
+        ]);
+        setLocalStorage('off_ledger', [
+          { id: "ld-1", cycle_id: "cy-1", received_by_member_id: "m-1", entry_id: "e-2", amount: 60000, payment_date: "2026-05-15", note: "Client payout installment 1", created_at: new Date().toISOString() },
+          { id: "ld-2", cycle_id: "cy-1", received_by_member_id: "m-2", entry_id: "e-1", amount: 45000, payment_date: "2026-05-20", note: "AdSense monthly transfer", created_at: new Date().toISOString() }
+        ]);
+        setLocalStorage('off_settlements', []);
+      }
+    }
+
+    // Database connection initialization
+    function checkDbConnection() {
+      const url = localStorage.getItem(DB_STORAGE_KEY_URL);
+      const key = localStorage.getItem(DB_STORAGE_KEY_KEY);
+
+      if (url && key) {
+        try {
+          db = supabase.createClient(url, key);
+          isOffline = false;
+          document.getElementById('db-status-dot').className = 'status-dot online';
+          document.getElementById('db-status-text').innerText = 'Connected';
+          setupSupabaseRealtime();
+          triggerToast("✓ Connected to Supabase backend!");
+          return;
+        } catch (e) {
+          console.error("Supabase client init failed, falling back to local storage.", e);
+        }
+      }
+
+      isOffline = true;
+      document.getElementById('db-status-dot').className = 'status-dot offline';
+      document.getElementById('db-status-text').innerText = 'Offline';
+      initializeOfflineSeeds();
+    }
+
+    // -------------------------------------------------------------
+    // DATA SERVICE METHODS (ASYNC WRAPPER FOR BOTH DB & LOCAL STORAGE)
+    // -------------------------------------------------------------
+    const dataService = {
+      // Members
+      async getMembers() {
+        if (!isOffline) {
+          const { data, error } = await db.from('members').select('*').order('name');
+          if (!error) return data;
+        }
+        return getLocalStorage('off_members').sort((a,b) => a.name.localeCompare(b.name));
+      },
+      async saveMember(member) {
+        if (!isOffline) {
+          if (member.id) {
+            const { data, error } = await db.from('members').update({
+              name: member.name, role: member.role, is_account_holder: member.is_account_holder, is_company_holder: member.is_company_holder
+            }).eq('id', member.id).select();
+            return !error;
+          } else {
+            const { data, error } = await db.from('members').insert([member]).select();
+            return !error;
+          }
+        } else {
+          let list = getLocalStorage('off_members');
+          if (member.id) {
+            list = list.map(m => m.id === member.id ? { ...m, ...member } : m);
+          } else {
+            member.id = "m-" + Date.now();
+            member.created_at = new Date().toISOString();
+            list.push(member);
+          }
+          setLocalStorage('off_members', list);
+          triggerOfflineChangeNotification("Members updated");
+          return true;
+        }
+      },
+      async deleteMember(id) {
+        if (!isOffline) {
+          const { error } = await db.from('members').delete().eq('id', id);
+          return !error;
+        } else {
+          let list = getLocalStorage('off_members');
+          list = list.filter(m => m.id !== id);
+          setLocalStorage('off_members', list);
+          
+          // Cascades category splits
+          let splits = getLocalStorage('off_splits');
+          splits = splits.filter(s => s.member_id !== id);
+          setLocalStorage('off_splits', splits);
+
+          triggerOfflineChangeNotification("Member deleted");
+          return true;
+        }
+      },
+
+      // Settings
+      async getSettings() {
+        if (!isOffline) {
+          const { data, error } = await db.from('settings').select('*');
+          if (!error && data.length > 0) return data[0];
+        }
+        return getLocalStorage('off_settings', { id: "s-1", retention_pct: 15 });
+      },
+      async saveSettings(retentionPct) {
+        if (!isOffline) {
+          const { error } = await db.from('settings').update({ retention_pct: retentionPct, updated_at: new Date().toISOString() }).eq('id', '00000000-0000-0000-0000-000000000001');
+          return !error;
+        } else {
+          const settings = { id: "s-1", retention_pct: retentionPct, updated_at: new Date().toISOString() };
+          setLocalStorage('off_settings', settings);
+          triggerOfflineChangeNotification("Retention percentage saved");
+          return true;
+        }
+      },
+
+      // Category Splits
+      async getCategorySplits() {
+        if (!isOffline) {
+          const { data, error } = await db.from('category_splits').select('*');
+          if (!error) return data;
+        }
+        return getLocalStorage('off_splits');
+      },
+      async saveCategorySplits(splits) {
+        // splits: array of { category, member_id, share_pct }
+        if (!isOffline) {
+          // Delete old splits
+          await db.from('category_splits').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+          // Insert new ones
+          const { error } = await db.from('category_splits').insert(splits);
+          return !error;
+        } else {
+          setLocalStorage('off_splits', splits);
+          triggerOfflineChangeNotification("Category splits updated");
+          return true;
+        }
+      },
+
+      // Cycles
+      async getCycles() {
+        if (!isOffline) {
+          const { data, error } = await db.from('cycles').select('*').order('created_at', { ascending: false });
+          if (!error) return data;
+        }
+        return getLocalStorage('off_cycles').sort((a,b) => new Date(b.created_at) - new Date(a.created_at));
+      },
+      async createCycle(cycle) {
+        if (!isOffline) {
+          const { data, error } = await db.from('cycles').insert([cycle]).select();
+          if (error) return null;
+          return data[0];
+        } else {
+          cycle.id = "cy-" + Date.now();
+          cycle.status = "open";
+          cycle.created_at = new Date().toISOString();
+          let list = getLocalStorage('off_cycles');
+          list.push(cycle);
+          setLocalStorage('off_cycles', list);
+          triggerOfflineChangeNotification(`New Cycle "${cycle.name}" opened`);
+          return cycle;
+        }
+      },
+      async updateCycleStatus(cycleId, status) {
+        if (!isOffline) {
+          const { error } = await db.from('cycles').update({ status }).eq('id', cycleId);
+          return !error;
+        } else {
+          let list = getLocalStorage('off_cycles');
+          list = list.map(c => c.id === cycleId ? { ...c, status } : c);
+          setLocalStorage('off_cycles', list);
+          return true;
+        }
+      },
+
+      // Entries (Courses / Projects / Guided)
+      async getEntries(cycleId) {
+        if (!isOffline) {
+          const { data, error } = await db.from('entries').select('*').eq('cycle_id', cycleId).order('created_at');
+          if (!error) return data;
+        }
+        return getLocalStorage('off_entries').filter(e => e.cycle_id === cycleId);
+      },
+      async saveEntry(entry) {
+        if (!isOffline) {
+          if (entry.id) {
+            const { error } = await db.from('entries').update({
+              name: entry.name, amount: entry.amount, instructor_member_id: entry.instructor_member_id
+            }).eq('id', entry.id);
+            return !error;
+          } else {
+            const { data, error } = await db.from('entries').insert([entry]).select();
+            if (error) return null;
+            return data[0];
+          }
+        } else {
+          let list = getLocalStorage('off_entries');
+          if (entry.id) {
+            list = list.map(e => e.id === entry.id ? { ...e, ...entry } : e);
+          } else {
+            entry.id = "e-" + Date.now();
+            entry.created_at = new Date().toISOString();
+            list.push(entry);
+          }
+          setLocalStorage('off_entries', list);
+          triggerOfflineChangeNotification(`Entry saved: ${entry.name}`);
+          return entry;
+        }
+      },
+      async deleteEntry(id) {
+        if (!isOffline) {
+          const { error } = await db.from('entries').delete().eq('id', id);
+          return !error;
+        } else {
+          let list = getLocalStorage('off_entries');
+          list = list.filter(e => e.id !== id);
+          setLocalStorage('off_entries', list);
+
+          // Clear splits override if any
+          let splitOverrides = getLocalStorage('off_entry_splits');
+          splitOverrides = splitOverrides.filter(s => s.entry_id !== id);
+          setLocalStorage('off_entry_splits', splitOverrides);
+
+          // Clear ledger links if any
+          let ledger = getLocalStorage('off_ledger');
+          ledger = ledger.map(l => l.entry_id === id ? { ...l, entry_id: null } : l);
+          setLocalStorage('off_ledger', ledger);
+
+          triggerOfflineChangeNotification("Entry deleted");
+          return true;
+        }
+      },
+
+      // Entry Split Overrides
+      async getEntrySplits(cycleId) {
+        if (!isOffline) {
+          // Fetch splits overrides for entries of this cycle
+          const { data, error } = await db.from('entry_splits').select('*, entries!inner(cycle_id)').eq('entries.cycle_id', cycleId);
+          if (!error) return data;
+        }
+        // Local Filter
+        const allOverrides = getLocalStorage('off_entry_splits');
+        const entries = getLocalStorage('off_entries').filter(e => e.cycle_id === cycleId);
+        const entryIds = entries.map(e => e.id);
+        return allOverrides.filter(o => entryIds.includes(o.entry_id));
+      },
+      async saveEntrySplits(entryId, splits) {
+        // splits: array of { member_id, share_pct_override }
+        if (!isOffline) {
+          // delete previous overrides for this entry
+          await db.from('entry_splits').delete().eq('entry_id', entryId);
+          if (splits.length > 0) {
+            const inserts = splits.map(s => ({
+              entry_id: entryId,
+              member_id: s.member_id,
+              share_pct_override: s.share_pct_override
+            }));
+            const { error } = await db.from('entry_splits').insert(inserts);
+            return !error;
+          }
+          return true;
+        } else {
+          let allOverrides = getLocalStorage('off_entry_splits');
+          // Filter out existing
+          allOverrides = allOverrides.filter(o => o.entry_id !== entryId);
+          // Add new
+          splits.forEach(s => {
+            allOverrides.push({
+              id: "es-" + Math.random().toString(36).substr(2, 9),
+              entry_id: entryId,
+              member_id: s.member_id,
+              share_pct_override: s.share_pct_override
+            });
+          });
+          setLocalStorage('off_entry_splits', allOverrides);
+          triggerOfflineChangeNotification("Project override split updated");
+          return true;
+        }
+      },
+
+      // Funds
+      async getFunds(cycleId) {
+        if (!isOffline) {
+          const { data, error } = await db.from('funds').select('*').eq('cycle_id', cycleId).order('created_at');
+          if (!error) return data;
+        }
+        return getLocalStorage('off_funds').filter(f => f.cycle_id === cycleId);
+      },
+      async saveFund(fund) {
+        if (!isOffline) {
+          const { error } = await db.from('funds').insert([fund]);
+          return !error;
+        } else {
+          fund.id = "fd-" + Date.now();
+          fund.created_at = new Date().toISOString();
+          let list = getLocalStorage('off_funds');
+          list.push(fund);
+          setLocalStorage('off_funds', list);
+          triggerOfflineChangeNotification(`Fund "${fund.name}" created`);
+          return true;
+        }
+      },
+      async deleteFund(id) {
+        if (!isOffline) {
+          const { error } = await db.from('funds').delete().eq('id', id);
+          return !error;
+        } else {
+          let list = getLocalStorage('off_funds');
+          list = list.filter(f => f.id !== id);
+          setLocalStorage('off_funds', list);
+          triggerOfflineChangeNotification("Expense fund deleted");
+          return true;
+        }
+      },
+
+      // Expenses
+      async getExpenses(cycleId) {
+        if (!isOffline) {
+          const { data, error } = await db.from('expenses').select('*').eq('cycle_id', cycleId).order('created_at');
+          if (!error) return data;
+        }
+        return getLocalStorage('off_expenses').filter(e => e.cycle_id === cycleId);
+      },
+      async saveExpense(expense) {
+        if (!isOffline) {
+          const { error } = await db.from('expenses').insert([expense]);
+          return !error;
+        } else {
+          expense.id = "ex-" + Date.now();
+          expense.created_at = new Date().toISOString();
+          let list = getLocalStorage('off_expenses');
+          list.push(expense);
+          setLocalStorage('off_expenses', list);
+          triggerOfflineChangeNotification(`Expense recorded: ₹${expense.amount}`);
+          return true;
+        }
+      },
+      async deleteExpense(id) {
+        if (!isOffline) {
+          const { error } = await db.from('expenses').delete().eq('id', id);
+          return !error;
+        } else {
+          let list = getLocalStorage('off_expenses');
+          list = list.filter(e => e.id !== id);
+          setLocalStorage('off_expenses', list);
+          triggerOfflineChangeNotification("Expense record deleted");
+          return true;
+        }
+      },
+
+      // Ledger Entries
+      async getLedgerEntries(cycleId) {
+        if (!isOffline) {
+          const { data, error } = await db.from('ledger_entries').select('*').eq('cycle_id', cycleId).order('payment_date');
+          if (!error) return data;
+        }
+        return getLocalStorage('off_ledger').filter(l => l.cycle_id === cycleId).sort((a,b) => a.payment_date.localeCompare(b.payment_date));
+      },
+      async saveLedgerEntry(entry) {
+        if (!isOffline) {
+          const { error } = await db.from('ledger_entries').insert([entry]);
+          return !error;
+        } else {
+          entry.id = "ld-" + Date.now();
+          entry.created_at = new Date().toISOString();
+          let list = getLocalStorage('off_ledger');
+          list.push(entry);
+          setLocalStorage('off_ledger', list);
+          triggerOfflineChangeNotification(`Ledger Payment added: ₹${entry.amount}`);
+          return true;
+        }
+      },
+      async deleteLedgerEntry(id) {
+        if (!isOffline) {
+          const { error } = await db.from('ledger_entries').delete().eq('id', id);
+          return !error;
+        } else {
+          let list = getLocalStorage('off_ledger');
+          list = list.filter(l => l.id !== id);
+          setLocalStorage('off_ledger', list);
+          triggerOfflineChangeNotification("Ledger payment deleted");
+          return true;
+        }
+      },
+
+      // Settlements
+      async getSettlements() {
+        if (!isOffline) {
+          const { data, error } = await db.from('settlements').select('*, cycles(name)').order('calculated_at', { ascending: false });
+          if (!error) return data;
+        }
+        const sets = getLocalStorage('off_settlements');
+        const cycles = getLocalStorage('off_cycles');
+        return sets.map(s => {
+          const cy = cycles.find(c => c.id === s.cycle_id);
+          return { ...s, cycles: { name: cy ? cy.name : 'Unknown' } };
+        }).sort((a,b) => new Date(b.calculated_at) - new Date(a.calculated_at));
+      },
+      async saveSettlement(settlement) {
+        if (!isOffline) {
+          const { error } = await db.from('settlements').insert([settlement]);
+          return !error;
+        } else {
+          settlement.id = "settle-" + Date.now();
+          settlement.calculated_at = new Date().toISOString();
+          let list = getLocalStorage('off_settlements');
+          list.push(settlement);
+          setLocalStorage('off_settlements', list);
+          triggerOfflineChangeNotification("Cycle settlement snapshot saved");
+          return true;
+        }
+      }
+    };
+
+    // Realtime changes listener for Supabase
+    let realtimeChannel = null;
+    function setupSupabaseRealtime() {
+      if (realtimeChannel) {
+        db.removeChannel(realtimeChannel);
+      }
+
+      realtimeChannel = db.channel('schema-db-changes')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'ledger_entries' }, payload => {
+          handleRealtimeNotification("Ledger updated", payload);
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'entries' }, payload => {
+          handleRealtimeNotification("Entries updated", payload);
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'expenses' }, payload => {
+          handleRealtimeNotification("Expenses updated", payload);
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'cycles' }, payload => {
+          handleRealtimeNotification("Cycle state changed", payload);
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'members' }, payload => {
+          handleRealtimeNotification("Members registry updated", payload);
+        })
+        .subscribe();
+    }
+
+    function handleRealtimeNotification(msg, payload) {
+      console.log("Realtime event:", msg, payload);
+      triggerToast(`Backend Sync: ${msg}`);
+      // Reload current cycle splits & recalculate
+      loadCycleData(document.getElementById('cycle-select').value);
+    }
+
+    function triggerOfflineChangeNotification(msg) {
+      triggerToast(`Local Storage: ${msg}`);
+      loadCycleData(document.getElementById('cycle-select').value);
+    }
+
+    // -------------------------------------------------------------
+    // TOAST & VIEW CONTROLLER
+    // -------------------------------------------------------------
+    function triggerToast(text) {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = 'toast';
+      toast.innerHTML = `
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+        <span>${text}</span>
+      `;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.remove();
+      }, 4000);
+    }
+
+    function switchTab(tabId) {
+      document.querySelectorAll('.menu-item').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.tab-view').forEach(el => el.classList.remove('active'));
+
+      document.getElementById(`nav-${tabId}`).classList.add('active');
+      document.getElementById(`view-${tabId}`).classList.add('active');
+
+      if (tabId === 'settlement') {
+        renderSettlementPage();
+      } else if (tabId === 'settings') {
+        renderSettingsPage();
+      } else if (tabId === 'history') {
+        renderHistoryPage();
+      }
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.add('open');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove('open');
+    }
+
+    // -------------------------------------------------------------
+    // APP STATE & RENDER ENGINE
+    // -------------------------------------------------------------
+    let currentCycleId = null;
+    let cyclesList = [];
+    let activeCycleState = {
+      retentionPct: 15,
+      members: [],
+      categorySplits: [],
+      entries: [],
+      entrySplits: [],
+      ledgerEntries: [],
+      funds: [],
+      expenses: []
+    };
+    let calculatedOutput = null;
+
+    window.onload = async function() {
+      checkDbConnection();
+      runDiagnostics(false);
+      
+      // Load Initial Cycles list
+      await refreshCyclesDropdown();
+
+      // Trigger diagnostics check banner on dev
+      document.getElementById('diag-banner').style.display = 'flex';
+    };
+
+    async function refreshCyclesDropdown() {
+      cyclesList = await dataService.getCycles();
+      const select = document.getElementById('cycle-select');
+      select.innerHTML = '';
+      
+      if (cyclesList.length === 0) {
+        select.innerHTML = `<option value="">No Active Cycles</option>`;
+        document.getElementById('cycle-status-badge').innerText = 'N/A';
+        document.getElementById('cycle-status-badge').className = 'badge';
+        document.getElementById('cycle-dates-span').innerText = '';
+        return;
+      }
+
+      cyclesList.forEach(c => {
+        const option = document.createElement('option');
+        option.value = c.id;
+        option.innerText = c.name + (c.status === 'settled' ? ' (Archived)' : ' (Open)');
+        select.appendChild(option);
+      });
+
+      // Default select first cycle
+      currentCycleId = cyclesList[0].id;
+      select.value = currentCycleId;
+      await loadCycleData(currentCycleId);
+    }
+
+    async function changeWorkingCycle(cycleId) {
+      if (!cycleId) return;
+      currentCycleId = cycleId;
+      await loadCycleData(cycleId);
+    }
+
+    async function loadCycleData(cycleId) {
+      if (!cycleId) return;
+      
+      const cycle = cyclesList.find(c => c.id === cycleId);
+      if (!cycle) return;
+
+      // Update cycle meta bar
+      const statusBadge = document.getElementById('cycle-status-badge');
+      statusBadge.innerText = cycle.status.toUpperCase();
+      statusBadge.className = 'badge ' + (cycle.status === 'open' ? 'badge-success' : 'badge-warning');
+      document.getElementById('cycle-dates-span').innerText = `Start: ${cycle.start_date} ${cycle.end_date ? '| End: ' + cycle.end_date : ''}`;
+      
+      // Handle read only mode
+      const isArchived = cycle.status === 'settled';
+      document.getElementById('cycle-archive-banner').style.display = isArchived ? 'block' : 'none';
+      
+      // Toggles data entry forms availability
+      document.getElementById('courses-total-input').disabled = isArchived;
+      document.getElementById('add-proj-btn').style.display = isArchived ? 'none' : 'inline-flex';
+      document.getElementById('add-guided-btn').style.display = isArchived ? 'none' : 'inline-flex';
+      document.getElementById('add-exp-btn').style.display = isArchived ? 'none' : 'inline-flex';
+      document.getElementById('save-ledger-btn').style.display = isArchived ? 'none' : 'inline-block';
+      document.getElementById('settle-cycle-action-btn').style.display = isArchived ? 'none' : 'inline-block';
+
+      // Load all cycle details
+      const members = await dataService.getMembers();
+      const settings = await dataService.getSettings();
+      const catSplits = await dataService.getCategorySplits();
+      const entries = await dataService.getEntries(cycleId);
+      const entrySplits = await dataService.getEntrySplits(cycleId);
+      const ledger = await dataService.getLedgerEntries(cycleId);
+      const funds = await dataService.getFunds(cycleId);
+      const expenses = await dataService.getExpenses(cycleId);
+
+      // Prepare state
+      activeCycleState = {
+        retentionPct: settings ? settings.retention_pct : 15,
+        members,
+        categorySplits: catSplits,
+        entries,
+        entrySplits,
+        ledgerEntries: ledger,
+        funds,
+        expenses
+      };
+
+      // Run Calculations
+      calculatedOutput = calculateSettlement(activeCycleState);
+
+      // Render Dashboard metrics
+      renderDashboardWidget();
+
+      // Render Tables
+      renderDataEntryTables();
+    }
+
+    // -------------------------------------------------------------
+    // RENDER METRICS WIDGET
+    // -------------------------------------------------------------
+    function renderDashboardWidget() {
+      if (!calculatedOutput) return;
+
+      const totalExpected = calculatedOutput.totalRevenue;
+      const totalReceived = Object.values(calculatedOutput.memberBalances).reduce((a, b) => a + b, 0);
+      const pending = totalExpected - totalReceived;
+      const pctCleared = totalExpected > 0 ? Math.round((totalReceived / totalExpected) * 100) : 0;
+
+      document.getElementById('dash-expected').innerText = `₹${totalExpected.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+      document.getElementById('dash-received').innerText = `₹${totalReceived.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+      document.getElementById('dash-pending').innerText = `₹${Math.max(0, pending).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+      
+      const bar = document.getElementById('dash-clearance-bar');
+      bar.style.width = `${pctCleared}%`;
+      document.getElementById('dash-clearance-pct').innerText = `${pctCleared}% Cleared`;
+
+      // Members balances bubble row
+      const container = document.getElementById('dash-members-balances');
+      container.innerHTML = '';
+
+      activeCycleState.members.forEach((m, idx) => {
+        if (!m.is_account_holder) return; // Only payment receivers
+
+        const bal = calculatedOutput.memberBalances[m.id] || 0;
+        const colorIdx = idx % 6;
+
+        const bubble = document.createElement('div');
+        bubble.className = `member-bubble`;
+        bubble.style.backgroundColor = `var(--m-bg-${colorIdx})`;
+        bubble.style.borderColor = `var(--m-border-${colorIdx})`;
+        bubble.style.color = `var(--m-color-${colorIdx})`;
+        bubble.innerHTML = `
+          <span>${m.name}:</span>
+          <strong>₹${bal.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</strong>
+        `;
+        container.appendChild(bubble);
+      });
+    }
+
+    // -------------------------------------------------------------
+    // RENDER DATA ENTRY TABLES
+    // -------------------------------------------------------------
+    function renderDataEntryTables() {
+      // Courses input field value
+      const courseEntry = activeCycleState.entries.find(e => e.category === 'courses');
+      document.getElementById('courses-total-input').value = courseEntry ? courseEntry.amount : '';
+
+      // Projects List
+      const projTbody = document.getElementById('projects-table-body');
+      projTbody.innerHTML = '';
+      const projects = activeCycleState.entries.filter(e => e.category === 'projects');
+      
+      const isReadOnly = cyclesList.find(c => c.id === currentCycleId)?.status === 'settled';
+
+      projects.forEach(p => {
+        const tr = document.createElement('tr');
+        const instructor = activeCycleState.members.find(m => m.id === p.instructor_member_id)?.name || 'Unassigned';
+        
+        // Find if overridden splits exist
+        const hasOverrides = activeCycleState.entrySplits.some(s => s.entry_id === p.id);
+        const splitText = hasOverrides ? `<span class="badge badge-warning">Overridden</span>` : `<span class="badge badge-info">Default Split</span>`;
+
+        tr.innerHTML = `
+          <td><strong>${p.name}</strong></td>
+          <td>${instructor}</td>
+          <td>₹${Number(p.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+          <td>${splitText}</td>
+          <td>
+            ${isReadOnly ? '--' : `
+              <button class="btn btn-secondary btn-sm" onclick="editProject('${p.id}', 'projects')">Edit</button>
+              <button class="btn btn-danger btn-sm" onclick="deleteEntry('${p.id}')">Delete</button>
+            `}
+          </td>
+        `;
+        projTbody.appendChild(tr);
+      });
+
+      // Guided Projects List
+      const guidedTbody = document.getElementById('guided-table-body');
+      guidedTbody.innerHTML = '';
+      const guided = activeCycleState.entries.filter(e => e.category === 'guided');
+
+      guided.forEach(p => {
+        const tr = document.createElement('tr');
+        const instructor = activeCycleState.members.find(m => m.id === p.instructor_member_id)?.name || 'Unassigned';
+        
+        tr.innerHTML = `
+          <td><strong>${p.name}</strong></td>
+          <td>${instructor}</td>
+          <td>₹${Number(p.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+          <td>
+            ${isReadOnly ? '--' : `
+              <button class="btn btn-secondary btn-sm" onclick="editProject('${p.id}', 'guided')">Edit</button>
+              <button class="btn btn-danger btn-sm" onclick="deleteEntry('${p.id}')">Delete</button>
+            `}
+          </td>
+        `;
+        guidedTbody.appendChild(tr);
+      });
+
+      // Expenses List
+      const expTbody = document.getElementById('expenses-table-body');
+      expTbody.innerHTML = '';
+      activeCycleState.expenses.forEach(e => {
+        const tr = document.createElement('tr');
+        const paidBy = activeCycleState.members.find(m => m.id === e.paid_by_member_id)?.name || 'Unassigned';
+        tr.innerHTML = `
+          <td>${e.description}</td>
+          <td>₹${Number(e.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+          <td><span class="badge badge-info">${e.fund_name}</span></td>
+          <td>${paidBy}</td>
+          <td>${e.reimbursable ? 'Yes ✓' : 'No ✗'}</td>
+          <td>
+            ${isReadOnly ? '--' : `
+              <button class="btn btn-danger btn-sm" onclick="deleteExpense('${e.id}')">Delete</button>
+            `}
+          </td>
+        `;
+        expTbody.appendChild(tr);
+      });
+
+      // Populate select elements inside Ledger & Projects modals
+      populateFormDropdowns();
+
+      // Ledger Entries table
+      const ledgerTbody = document.getElementById('ledger-table-body');
+      ledgerTbody.innerHTML = '';
+      activeCycleState.ledgerEntries.forEach(le => {
+        const tr = document.createElement('tr');
+        const receiver = activeCycleState.members.find(m => m.id === le.received_by_member_id)?.name || 'Unknown';
+        
+        let linkText = 'Unlinked';
+        if (le.entry_id) {
+          const entry = activeCycleState.entries.find(ent => ent.id === le.entry_id);
+          linkText = entry ? entry.name : 'Unknown Entry';
+        }
+
+        tr.innerHTML = `
+          <td>${le.payment_date}</td>
+          <td><strong>${receiver}</strong></td>
+          <td><span class="badge badge-info">${linkText}</span></td>
+          <td>₹${Number(le.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+          <td>
+            ${isReadOnly ? '--' : `
+              <button class="btn btn-danger btn-sm" onclick="deleteLedgerEntry('${le.id}')">Delete</button>
+            `}
+          </td>
+        `;
+        ledgerTbody.appendChild(tr);
+      });
+
+      // Progress Tracker for Pending payments
+      const tracker = document.getElementById('pending-tracker-container');
+      tracker.innerHTML = '';
+
+      // Find tracking candidates (Projects + Guided Projects)
+      const trackingEntries = activeCycleState.entries.filter(e => e.category !== 'courses');
+      
+      if (trackingEntries.length === 0) {
+        tracker.innerHTML = `<span class="text-muted">No projects created yet.</span>`;
+        return;
+      }
+
+      trackingEntries.forEach(entry => {
+        // Calculate received payments linked to this project
+        const received = activeCycleState.ledgerEntries
+          .filter(le => le.entry_id === entry.id)
+          .reduce((sum, le) => sum + Number(le.amount), 0);
+        
+        const total = Number(entry.amount);
+        const percent = total > 0 ? Math.min(100, Math.round((received / total) * 100)) : 0;
+        
+        const trackBox = document.createElement('div');
+        trackBox.innerHTML = `
+          <div class="flex justify-between" style="font-size: 0.8rem; margin-bottom: 0.25rem;">
+            <strong>${entry.name}</strong>
+            <span class="text-muted">₹${received.toLocaleString('en-IN')} / ₹${total.toLocaleString('en-IN')} (${percent}%)</span>
+          </div>
+          <div class="progress-container" style="background-color: var(--border-color); height: 8px;">
+            <div class="progress-bar" style="width: ${percent}%; background-color: ${percent === 100 ? 'var(--accent-success)' : 'var(--accent-teal)'};"></div>
+          </div>
+        `;
+        tracker.appendChild(trackBox);
+      });
+    }
+
+    function populateFormDropdowns() {
+      // Members dropdowns
+      const receiverSelect = document.getElementById('ledger-received-by');
+      const paidBySelect = document.getElementById('expense-paid-by');
+      const instSelect = document.getElementById('project-instructor');
+
+      receiverSelect.innerHTML = '';
+      paidBySelect.innerHTML = '';
+      instSelect.innerHTML = '';
+
+      // Filters payment receivers
+      const paymentReceivers = activeCycleState.members.filter(m => m.is_account_holder);
+      paymentReceivers.forEach(m => {
+        receiverSelect.innerHTML += `<option value="${m.id}">${m.name}</option>`;
+      });
+
+      activeCycleState.members.forEach(m => {
+        paidBySelect.innerHTML += `<option value="${m.id}">${m.name}</option>`;
+        instSelect.innerHTML += `<option value="${m.id}">${m.name}</option>`;
+      });
+
+      // Funds dropdown inside Expense Form
+      const fundSelect = document.getElementById('expense-fund');
+      fundSelect.innerHTML = '';
+      activeCycleState.funds.forEach(f => {
+        fundSelect.innerHTML += `<option value="${f.name}">${f.name}</option>`;
+      });
+
+      // Linked entry dropdown inside Ledger Quick Form
+      const linkedSelect = document.getElementById('ledger-linked-entry');
+      linkedSelect.innerHTML = '<option value="">(Unlinked Payments)</option>';
+      activeCycleState.entries.forEach(e => {
+        linkedSelect.innerHTML += `<option value="${e.id}">${e.category.toUpperCase()}: ${e.name} (₹${e.amount})</option>`;
+      });
+    }
+
+    // -------------------------------------------------------------
+    // DATA ENTRY ACTIONS
+    // -------------------------------------------------------------
+    async function saveCoursesTotal(value) {
+      if (!currentCycleId) return;
+      const amt = Number(value);
+      
+      const existing = activeCycleState.entries.find(e => e.category === 'courses');
+      const entryData = {
+        cycle_id: currentCycleId,
+        category: 'courses',
+        name: 'Courses Total Revenue',
+        amount: amt,
+        instructor_member_id: null
+      };
+
+      if (existing) {
+        entryData.id = existing.id;
+      }
+
+      await dataService.saveEntry(entryData);
+    }
+
+    // Project Form triggers
+    function openProjectModal(category) {
+      document.getElementById('project-category').value = category;
+      document.getElementById('project-edit-id').value = '';
+      document.getElementById('project-form').reset();
+      
+      document.getElementById('project-modal-title').innerText = category === 'projects' ? 'Add Project' : 'Add Guided Project';
+      
+      const overridesDiv = document.getElementById('project-split-overrides-section');
+      if (category === 'projects') {
+        overridesDiv.style.display = 'block';
+        buildOverrideSplitsInputs();
+      } else {
+        overridesDiv.style.display = 'none';
+      }
+
+      openModal('modal-project');
+    }
+
+    function toggleProjectOverride(checked) {
+      const inputs = document.getElementById('project-override-splits-container');
+      inputs.style.display = checked ? 'block' : 'none';
+      document.getElementById('project-override-toggle').checked = checked;
+      validateOverrideSum();
+    }
+
+    function buildOverrideSplitsInputs(existingMap = null) {
+      const container = document.getElementById('project-override-inputs');
+      container.innerHTML = '';
+      
+      activeCycleState.members.forEach(m => {
+        const val = existingMap && existingMap[m.id] !== undefined ? existingMap[m.id] : 0;
+        container.innerHTML += `
+          <div class="split-item">
+            <span style="flex-grow: 1;">${m.name}</span>
+            <input type="number" class="form-control override-pct-input" data-member="${m.id}" value="${val}" min="0" max="100" style="width: 80px;" oninput="validateOverrideSum()">
+            <span>%</span>
+          </div>
+        `;
+      });
+      validateOverrideSum();
+    }
+
+    function validateOverrideSum() {
+      const inputs = document.querySelectorAll('.override-pct-input');
+      let sum = 0;
+      inputs.forEach(inp => {
+        sum += Number(inp.value || 0);
+      });
+
+      const badge = document.getElementById('project-override-validation');
+      badge.innerText = `Sum: ${sum}%`;
+      if (sum === 100) {
+        badge.className = 'badge badge-success';
+        return true;
+      } else {
+        badge.className = 'badge badge-danger';
+        return false;
+      }
+    }
+
+    async function handleProjectSubmit(e) {
+      e.preventDefault();
+      if (!currentCycleId) return;
+
+      const category = document.getElementById('project-category').value;
+      const editId = document.getElementById('project-edit-id').value;
+      const name = document.getElementById('project-name-input').value;
+      const instructorId = document.getElementById('project-instructor').value;
+      const amount = Number(document.getElementById('project-amount').value);
+
+      const entry = {
+        cycle_id: currentCycleId,
+        category,
+        name,
+        amount,
+        instructor_member_id: instructorId
+      };
+
+      if (editId) {
+        entry.id = editId;
+      }
+
+      // Check validation if override is checked
+      const overrideToggle = document.getElementById('project-override-toggle');
+      if (category === 'projects' && overrideToggle.checked) {
+        if (!validateOverrideSum()) {
+          alert("Splits must sum to 100% before saving overridden project!");
+          return;
+        }
+      }
+
+      const savedEntry = await dataService.saveEntry(entry);
+      if (!savedEntry) {
+        alert("Failed to save entry!");
+        return;
+      }
+
+      // Handle splits override savings
+      if (category === 'projects') {
+        const splits = [];
+        if (overrideToggle.checked) {
+          const inputs = document.querySelectorAll('.override-pct-input');
+          inputs.forEach(inp => {
+            const memberId = inp.getAttribute('data-member');
+            const pct = Number(inp.value || 0);
+            if (pct > 0) {
+              splits.push({ member_id: memberId, share_pct_override: pct });
+            }
+          });
+        }
+        await dataService.saveEntrySplits(savedEntry.id, splits);
+      }
+
+      closeModal('modal-project');
+    }
+
+    async function editProject(id, category) {
+      const entry = activeCycleState.entries.find(e => e.id === id);
+      if (!entry) return;
+
+      document.getElementById('project-category').value = category;
+      document.getElementById('project-edit-id').value = entry.id;
+      document.getElementById('project-name-input').value = entry.name;
+      document.getElementById('project-instructor').value = entry.instructor_member_id;
+      document.getElementById('project-amount').value = entry.amount;
+
+      document.getElementById('project-modal-title').innerText = category === 'projects' ? 'Edit Project' : 'Edit Guided Project';
+
+      const overridesDiv = document.getElementById('project-split-overrides-section');
+      if (category === 'projects') {
+        overridesDiv.style.display = 'block';
+        
+        // Find existing overrides
+        const overrides = activeCycleState.entrySplits.filter(s => s.entry_id === id);
+        if (overrides.length > 0) {
+          const map = {};
+          overrides.forEach(o => map[o.member_id] = o.share_pct_override);
+          buildOverrideSplitsInputs(map);
+          toggleProjectOverride(true);
+        } else {
+          buildOverrideSplitsInputs();
+          toggleProjectOverride(false);
+        }
+      } else {
+        overridesDiv.style.display = 'none';
+      }
+
+      openModal('modal-project');
+    }
+
+    async function deleteEntry(id) {
+      if (confirm("Are you sure you want to delete this entry? This will delete all linked payment records too.")) {
+        await dataService.deleteEntry(id);
+      }
+    }
+
+    // Expenses Form Actions
+    function openExpenseModal() {
+      if (activeCycleState.funds.length === 0) {
+        alert("Please define an Expense Fund in Settings first before recording expenses!");
+        return;
+      }
+      document.getElementById('expense-form').reset();
+      openModal('modal-expense');
+    }
+
+    async function handleExpenseSubmit(e) {
+      e.preventDefault();
+      if (!currentCycleId) return;
+
+      const expense = {
+        cycle_id: currentCycleId,
+        description: document.getElementById('expense-desc').value,
+        amount: Number(document.getElementById('expense-amount').value),
+        paid_by_member_id: document.getElementById('expense-paid-by').value,
+        fund_name: document.getElementById('expense-fund').value,
+        reimbursable: document.getElementById('expense-reimbursable').checked
+      };
+
+      await dataService.saveExpense(expense);
+      closeModal('modal-expense');
+    }
+
+    async function deleteExpense(id) {
+      if (confirm("Are you sure you want to delete this expense?")) {
+        await dataService.deleteExpense(id);
+      }
+    }
+
+    // Ledger Actions
+    async function handleLedgerSubmit(e) {
+      e.preventDefault();
+      if (!currentCycleId) return;
+
+      const entry = {
+        cycle_id: currentCycleId,
+        received_by_member_id: document.getElementById('ledger-received-by').value,
+        entry_id: document.getElementById('ledger-linked-entry').value || null,
+        amount: Number(document.getElementById('ledger-amount').value),
+        payment_date: document.getElementById('ledger-date').value,
+        note: document.getElementById('ledger-note').value || null
+      };
+
+      await dataService.saveLedgerEntry(entry);
+      document.getElementById('ledger-form').reset();
+      document.getElementById('ledger-date').value = new Date().toISOString().split('T')[0];
+      populateFormDropdowns();
+    }
+
+    async function deleteLedgerEntry(id) {
+      if (confirm("Are you sure you want to delete this ledger payment?")) {
+        await dataService.deleteLedgerEntry(id);
+      }
+    }
+
+    // -------------------------------------------------------------
+    // RENDER SETTLEMENT PAGE
+    // -------------------------------------------------------------
+    function renderSettlementPage() {
+      if (!calculatedOutput) return;
+
+      const out = calculatedOutput;
+
+      // STEP 1 — Starting positions
+      const step1Body = document.getElementById('settle-step1-body');
+      step1Body.innerHTML = '';
+      activeCycleState.members.forEach(m => {
+        const tr = document.createElement('tr');
+        const bal = out.memberBalances[m.id] || 0;
+        const gross = out.grossEarned[m.id] || 0;
+        const net = out.netPayouts[m.id] || 0;
+
+        tr.innerHTML = `
+          <td><strong>${m.name}</strong></td>
+          <td>₹${bal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+          <td>₹${gross.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+          <td>₹${net.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+        `;
+        step1Body.appendChild(tr);
+      });
+
+      // STEP 2 — Expense reimbursements
+      const listDiv = document.getElementById('settle-step2-reimbursements-list');
+      listDiv.innerHTML = '';
+      
+      const reimbExp = activeCycleState.expenses.filter(e => e.reimbursable && e.paid_by_member_id);
+      if (reimbExp.length === 0) {
+        listDiv.innerHTML = `<span class="text-muted">No reimbursable expenses fronted during this cycle.</span>`;
+      } else {
+        reimbExp.forEach(e => {
+          const memberName = activeCycleState.members.find(m => m.id === e.paid_by_member_id)?.name || 'Unknown';
+          listDiv.innerHTML += `
+            <div>• Fund <strong>[${e.fund_name}]</strong> reimburses <strong>${memberName}</strong>: ₹${Number(e.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })} (Paid: "${e.description}")</div>
+          `;
+        });
+      }
+
+      // Step 2 Updated Balances Table
+      const step2Body = document.getElementById('settle-step2-body');
+      step2Body.innerHTML = '';
+      activeCycleState.members.forEach(m => {
+        const tr = document.createElement('tr');
+        const bal = out.memberBalances[m.id] || 0;
+        const reimb = out.reimbursementsOwed[m.id] || 0;
+        const updated = out.adjustedBalances[m.id] || 0;
+
+        tr.innerHTML = `
+          <td><strong>${m.name}</strong></td>
+          <td>₹${bal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+          <td>+ ₹${reimb.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+          <td><strong>₹${updated.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong></td>
+        `;
+        step2Body.appendChild(tr);
+      });
+
+      // STEP 3 — Transfers
+      const payerName = activeCycleState.members.find(m => m.id === out.payerId)?.name || 'None';
+      document.getElementById('settle-payer-banner').innerText = `Payer (Highest Account Balance): ${payerName}`;
+
+      const transfersList = document.getElementById('settle-step3-transfers-list');
+      transfersList.innerHTML = '';
+      
+      if (out.transfers.length === 0) {
+        transfersList.innerHTML = `<span class="text-muted">No transfers required this cycle. All balances matched.</span>`;
+      } else {
+        out.transfers.forEach(t => {
+          const fromMember = activeCycleState.members.find(m => m.id === t.from)?.name || 'Unknown';
+          const toMember = activeCycleState.members.find(m => m.id === t.to)?.name || 'Unknown';
+          
+          let icon = `→`;
+          let style = `color: var(--text-main); font-weight: 500;`;
+          if (t.type.includes('refund')) {
+            icon = `←`;
+            style = `color: var(--accent-warning); font-weight: 600;`;
+          }
+
+          transfersList.innerHTML += `
+            <div style="${style}">
+              • <strong>${fromMember}</strong> ${icon} <strong>${toMember}</strong>: 
+              <span style="font-family: var(--font-display); font-weight: 700;">₹${Number(t.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+              <br><small class="text-muted" style="margin-left: 1rem; display:block;">${t.description}</small>
+            </div>
+          `;
+        });
+      }
+
+      // STEP 4 — Final balances
+      const step4Body = document.getElementById('settle-step4-body');
+      step4Body.innerHTML = '';
+      
+      const companyHolder = activeCycleState.members.find(m => m.is_company_holder);
+
+      activeCycleState.members.forEach(m => {
+        const tr = document.createElement('tr');
+        const expectedPayout = out.netPayouts[m.id] || 0;
+        
+        let actualTakeHome = 0;
+        let isPayer = m.id === out.payerId;
+        
+        if (isPayer) {
+          actualTakeHome = out.payerFinalTakeHome;
+        } else {
+          // Non-payer take-home is adjusted starting balance + transfers received (or - refund transfers sent)
+          actualTakeHome = out.adjustedBalances[m.id] + (out.transferDetails[m.id] || 0);
+        }
+
+        // Company Funds Held cell
+        let companyHeldText = '₹0.00';
+        if (m.is_company_holder) {
+          companyHeldText = `₹${out.companyHolderReceives.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+        }
+
+        // Match status verification
+        let matched = false;
+        if (m.is_company_holder) {
+          // Company holder should hold their net payout + the company funds
+          const expectedTotal = expectedPayout + out.companyHolderReceives;
+          matched = Math.abs(actualTakeHome - expectedTotal) < 0.05;
+        } else {
+          matched = Math.abs(actualTakeHome - expectedPayout) < 0.05;
+        }
+
+        const statusLabel = matched ? `<span class="badge badge-success">✓ Matches</span>` : `<span class="badge badge-danger">✗ Discrepancy</span>`;
+
+        tr.innerHTML = `
+          <td><strong>${m.name}</strong> ${isPayer ? '<span class="badge badge-info" style="font-size:0.65rem;">Payer</span>' : ''}</td>
+          <td>₹${expectedPayout.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+          <td><strong>₹${actualTakeHome.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong></td>
+          <td>${companyHeldText}</td>
+          <td>${statusLabel}</td>
+        `;
+        step4Body.appendChild(tr);
+      });
+
+      // STEP 5 — Grand verification
+      const verifyBox = document.getElementById('settle-step5-verification');
+      verifyBox.innerHTML = '';
+      
+      if (out.isVerified) {
+        verifyBox.className = 'grand-verify-box';
+        verifyBox.innerHTML = `
+          <div class="flex align-center gap-4">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" style="color: #047857;"><polyline points="20 6 9 17 4 12"></polyline></svg>
+            <div>
+              <h4 style="font-size: 1.1rem; font-weight: 700; margin-bottom: 0.25rem;">Grand Audit Verified successfully</h4>
+              <p style="font-size: 0.85rem;">Total Revenue (₹${out.totalRevenue.toLocaleString('en-IN', { minimumFractionDigits: 2 })}) matches Total Distributed (₹${out.grandTotalDistributed.toLocaleString('en-IN', { minimumFractionDigits: 2 })}) exactly.</p>
+            </div>
+          </div>
+        `;
+      } else {
+        verifyBox.className = 'grand-verify-box discrepancy';
+        verifyBox.innerHTML = `
+          <div class="flex align-center gap-4">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" style="color: #B91C1C;"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            <div>
+              <h4 style="font-size: 1.1rem; font-weight: 700; margin-bottom: 0.25rem;">Discrepancy Detected</h4>
+              <p style="font-size: 0.85rem;">Difference between revenue & distribution: <strong>₹${out.verificationDiff.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong>. Please check entries and split configs.</p>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    // -------------------------------------------------------------
+    // EXPORT & ARCHIVE
+    // -------------------------------------------------------------
+    function exportSettlementToCSV() {
+      if (!calculatedOutput) return;
+
+      const out = calculatedOutput;
+      const cycle = cyclesList.find(c => c.id === currentCycleId);
+      const cycleName = cycle ? cycle.name : 'Cycle';
+
+      let csv = `Revenue Split Settlement Sheet - ${cycleName}\r\n`;
+      csv += `Calculated at: ${new Date().toLocaleString()}\r\n\r\n`;
+
+      csv += `STEP 1 - STARTING POSITIONS\r\n`;
+      csv += `Member,Account Balance Received,Gross Earned,Net Payout\r\n`;
+      activeCycleState.members.forEach(m => {
+        csv += `"${m.name}",${out.memberBalances[m.id] || 0},${out.grossEarned[m.id] || 0},${out.netPayouts[m.id] || 0}\r\n`;
+      });
+      csv += `\r\n`;
+
+      csv += `STEP 2 - EXPENSE REIMBURSEMENTS\r\n`;
+      csv += `Fund,Reimbursed Member,Amount,Description\r\n`;
+      const reimbExp = activeCycleState.expenses.filter(e => e.reimbursable && e.paid_by_member_id);
+      reimbExp.forEach(e => {
+        const memberName = activeCycleState.members.find(m => m.id === e.paid_by_member_id)?.name || 'Unknown';
+        csv += `"${e.fund_name}","${memberName}",${e.amount},"${e.description}"\r\n`;
+      });
+      csv += `\r\n`;
+
+      csv += `STEP 3 - PAYOUT TRANSFERS\r\n`;
+      csv += `From,Direction,To,Amount,Description\r\n`;
+      out.transfers.forEach(t => {
+        const fromM = activeCycleState.members.find(m => m.id === t.from)?.name || 'Unknown';
+        const toM = activeCycleState.members.find(m => m.id === t.to)?.name || 'Unknown';
+        const dir = t.type.includes('refund') ? '<-' : '->';
+        csv += `"${fromM}","${dir}","${toM}",${t.amount},"${t.description}"\r\n`;
+      });
+      csv += `\r\n`;
+
+      csv += `STEP 4 - FINAL BALANCE RESOLUTION\r\n`;
+      csv += `Member,Expected Net Payout,Actual Take-Home,Company Held,Status\r\n`;
+      activeCycleState.members.forEach(m => {
+        let actualTakeHome = 0;
+        if (m.id === out.payerId) {
+          actualTakeHome = out.payerFinalTakeHome;
+        } else {
+          actualTakeHome = out.adjustedBalances[m.id] + (out.transferDetails[m.id] || 0);
+        }
+        const companyHeld = m.is_company_holder ? out.companyHolderReceives : 0;
+        
+        let matched = false;
+        if (m.is_company_holder) {
+          matched = Math.abs(actualTakeHome - (out.netPayouts[m.id] + out.companyHolderReceives)) < 0.05;
+        } else {
+          matched = Math.abs(actualTakeHome - out.netPayouts[m.id]) < 0.05;
+        }
+
+        csv += `"${m.name}",${out.netPayouts[m.id] || 0},${actualTakeHome},${companyHeld},"${matched ? 'Matches' : 'Discrepancy'}"\r\n`;
+      });
+      csv += `\r\n`;
+
+      csv += `STEP 5 - GRAND AUDIT VERIFICATION\r\n`;
+      csv += `Total Revenue Expected,${out.totalRevenue}\r\n`;
+      csv += `Total Distributed,${out.grandTotalDistributed}\r\n`;
+      csv += `Difference,${out.verificationDiff}\r\n`;
+      csv += `Audit Status,"${out.isVerified ? 'VERIFIED' : 'FAILED'}"\r\n`;
+
+      // Download Trigger
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.setAttribute('download', `Settlement_${cycleName.replace(/\s+/g, '_')}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    async function triggerSettleAndArchive() {
+      if (!calculatedOutput) return;
+
+      if (!calculatedOutput.isVerified) {
+        alert("Cannot settle and archive cycle! A calculation discrepancy has been detected in the audit checks.");
+        return;
+      }
+
+      if (!confirm("Are you sure you want to settle and archive this cycle? This will lock data entry fields for this cycle and save a snapshot in history.")) {
+        return;
+      }
+
+      // Save settlements snapshot to Database
+      const snapshot = {
+        cycle_id: currentCycleId,
+        calculated_at: new Date().toISOString(),
+        snapshot_json: {
+          totalRevenue: calculatedOutput.totalRevenue,
+          companyPoolNew: calculatedOutput.companyPoolNew,
+          memberPayouts: calculatedOutput.netPayouts,
+          memberBalances: calculatedOutput.memberBalances,
+          adjustedBalances: calculatedOutput.adjustedBalances,
+          payerId: calculatedOutput.payerId,
+          transfers: calculatedOutput.transfers,
+          fundBalances: calculatedOutput.fundBalances,
+          reimbursementsOwed: calculatedOutput.reimbursementsOwed,
+          payerFinalTakeHome: calculatedOutput.payerFinalTakeHome,
+          companyHolderReceives: calculatedOutput.companyHolderReceives,
+          isVerified: calculatedOutput.isVerified
+        }
+      };
+
+      const saveOk = await dataService.saveSettlement(snapshot);
+      if (saveOk) {
+        // Update Cycle state in DB
+        await dataService.updateCycleStatus(currentCycleId, 'settled');
+        triggerToast("✓ Cycle successfully settled and archived!");
+        
+        // Reload page details
+        await refreshCyclesDropdown();
+        switchTab('history');
+      } else {
+        alert("Failed to archive settlement snapshot!");
+      }
+    }
+
+    // -------------------------------------------------------------
+    // RENDER SETTINGS PAGE
+    // -------------------------------------------------------------
+    async function renderSettingsPage() {
+      const members = await dataService.getMembers();
+      
+      // Render members table
+      const tbody = document.getElementById('members-table-body');
+      tbody.innerHTML = '';
+      members.forEach(m => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><strong>${m.name}</strong></td>
+          <td>${m.role || '--'}</td>
+          <td>${m.is_account_holder ? 'Yes' : 'No'}</td>
+          <td>${m.is_company_holder ? '<span class="badge badge-success">Company Holder</span>' : 'No'}</td>
+          <td>
+            <button class="btn btn-secondary btn-sm" onclick="editMember('${m.id}')">Edit</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteMember('${m.id}')">Remove</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      // Render retention percent
+      const settings = await dataService.getSettings();
+      document.getElementById('settings-retention-pct').value = settings ? settings.retention_pct : 15;
+
+      // Render category split configs
+      renderCategorySplitsEditor(members);
+
+      // Render funds table
+      const funds = await dataService.getFunds(currentCycleId);
+      const fundsTbody = document.getElementById('funds-table-body');
+      fundsTbody.innerHTML = '';
+      funds.forEach(f => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><strong>${f.name}</strong></td>
+          <td>₹${Number(f.opening_balance).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+          <td>
+            <button class="btn btn-danger btn-sm" onclick="deleteFund('${f.id}')">Remove</button>
+          </td>
+        `;
+        fundsTbody.appendChild(tr);
+      });
+    }
+
+    function renderCategorySplitsEditor(members) {
+      const categories = ['courses', 'guided', 'projects'];
+      const splits = activeCycleState.categorySplits;
+
+      categories.forEach(cat => {
+        const container = document.getElementById(`${cat}-splits-container`);
+        container.innerHTML = '';
+
+        if (members.length === 0) {
+          container.innerHTML = `<span class="text-muted">Register members first to configure splits.</span>`;
+          return;
+        }
+
+        members.forEach(m => {
+          // Find split pct
+          const split = splits.find(s => s.category === cat && s.member_id === m.id);
+          const val = split ? split.share_pct : 0;
+
+          container.innerHTML += `
+            <div class="split-item">
+              <span style="flex-grow: 1;">${m.name}</span>
+              <input type="number" class="form-control split-pct-input" data-category="${cat}" data-member="${m.id}" value="${val}" min="0" max="100" style="width: 80px;" oninput="validateSplitsTotals('${cat}')">
+              <span>%</span>
+            </div>
+          `;
+        });
+
+        validateSplitsTotals(cat);
+      });
+    }
+
+    function validateSplitsTotals(category) {
+      const inputs = document.querySelectorAll(`.split-pct-input[data-category="${category}"]`);
+      let sum = 0;
+      inputs.forEach(inp => {
+        sum += Number(inp.value || 0);
+      });
+
+      const badge = document.getElementById(`${category}-validation-badge`);
+      badge.innerText = `Sum: ${sum}%`;
+
+      if (sum === 100) {
+        badge.className = 'badge badge-success';
+        return true;
+      } else {
+        badge.className = 'badge badge-warning';
+        return false;
+      }
+    }
+
+    async function saveRetentionPct() {
+      const pct = Number(document.getElementById('settings-retention-pct').value);
+      if (pct < 0 || pct > 100) {
+        alert("Retention percentage must be between 0% and 100%");
+        return;
+      }
+      const ok = await dataService.saveSettings(pct);
+      if (ok) {
+        triggerToast("✓ Global retention percentage updated!");
+        // Refresh calculation
+        loadCycleData(currentCycleId);
+      }
+    }
+
+    async function saveCategorySplits() {
+      // Validate all category splits sum to 100%
+      const cats = ['courses', 'guided', 'projects'];
+      let allValid = true;
+
+      cats.forEach(cat => {
+        if (!validateSplitsTotals(cat)) {
+          allValid = false;
+        }
+      });
+
+      if (!allValid) {
+        document.getElementById('splits-save-warning').style.display = 'block';
+        alert("Each category split configuration must sum to exactly 100%!");
+        return;
+      }
+
+      document.getElementById('splits-save-warning').style.display = 'none';
+
+      // Prepare payload
+      const payload = [];
+      const inputs = document.querySelectorAll('.split-pct-input');
+      inputs.forEach(inp => {
+        const category = inp.getAttribute('data-category');
+        const memberId = inp.getAttribute('data-member');
+        const sharePct = Number(inp.value || 0);
+        
+        payload.push({
+          category,
+          member_id: memberId,
+          share_pct: sharePct
+        });
+      });
+
+      const ok = await dataService.saveCategorySplits(payload);
+      if (ok) {
+        triggerToast("✓ Category split configurations saved successfully!");
+        loadCycleData(currentCycleId);
+      }
+    }
+
+    // Member form controls
+    function openMemberModal() {
+      document.getElementById('member-edit-id').value = '';
+      document.getElementById('member-form').reset();
+      document.getElementById('member-modal-title').innerText = 'Register Member';
+      openModal('modal-member');
+    }
+
+    function editMember(id) {
+      const member = activeCycleState.members.find(m => m.id === id);
+      if (!member) return;
+
+      document.getElementById('member-edit-id').value = member.id;
+      document.getElementById('member-name').value = member.name;
+      document.getElementById('member-role').value = member.role || '';
+      document.getElementById('member-is-receiver').checked = member.is_account_holder;
+      document.getElementById('member-is-company-holder').checked = member.is_company_holder;
+      
+      document.getElementById('member-modal-title').innerText = 'Edit Member Details';
+      openModal('modal-member');
+    }
+
+    function validateCompanyHolderToggle(el) {
+      if (el.checked) {
+        // Checks if another member is already marked company holder
+        const exists = activeCycleState.members.find(m => m.is_company_holder && m.id !== document.getElementById('member-edit-id').value);
+        if (exists) {
+          alert(`Warning: ${exists.name} is already registered as Company Funds Holder. Only one member can hold these funds.`);
+          el.checked = false;
+        }
+      }
+    }
+
+    async function handleMemberSubmit(e) {
+      e.preventDefault();
+
+      const member = {
+        name: document.getElementById('member-name').value,
+        role: document.getElementById('member-role').value,
+        is_account_holder: document.getElementById('member-is-receiver').checked,
+        is_company_holder: document.getElementById('member-is-company-holder').checked
+      };
+
+      const editId = document.getElementById('member-edit-id').value;
+      if (editId) {
+        member.id = editId;
+      }
+
+      await dataService.saveMember(member);
+      closeModal('modal-member');
+      renderSettingsPage();
+    }
+
+    async function deleteMember(id) {
+      if (confirm("Are you sure you want to remove this member? This will clear all their category splits configs and payments associations.")) {
+        await dataService.deleteMember(id);
+        renderSettingsPage();
+      }
+    }
+
+    // Funds management controls
+    function openFundModal() {
+      if (!currentCycleId) return;
+      document.getElementById('fund-form').reset();
+      openModal('modal-fund');
+    }
+
+    async function handleFundSubmit(e) {
+      e.preventDefault();
+      if (!currentCycleId) return;
+
+      const fund = {
+        cycle_id: currentCycleId,
+        name: document.getElementById('fund-name-input').value,
+        opening_balance: Number(document.getElementById('fund-opening-balance').value)
+      };
+
+      await dataService.saveFund(fund);
+      closeModal('modal-fund');
+      renderSettingsPage();
+    }
+
+    async function deleteFund(id) {
+      if (confirm("Are you sure you want to delete this expense fund?")) {
+        await dataService.deleteFund(id);
+        renderSettingsPage();
+      }
+    }
+
+    // -------------------------------------------------------------
+    // RENDER HISTORY VIEW
+    // -------------------------------------------------------------
+    async function renderHistoryPage() {
+      const list = await dataService.getSettlements();
+      const tbody = document.getElementById('history-table-body');
+      tbody.innerHTML = '';
+
+      if (list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted">No historical settled cycles found.</td></tr>`;
+        return;
+      }
+
+      list.forEach(s => {
+        const tr = document.createElement('tr');
+        const snap = s.snapshot_json || {};
+        const dateStr = new Date(s.calculated_at).toLocaleDateString();
+
+        tr.innerHTML = `
+          <td><strong>${s.cycles?.name || 'Cycle'}</strong></td>
+          <td>${dateStr}</td>
+          <td>₹${Number(snap.totalRevenue || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+          <td>₹${Number(snap.companyPoolNew || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+          <td>${snap.isVerified ? '<span class="badge badge-success">Verified</span>' : '<span class="badge badge-danger">Discrepancy</span>'}</td>
+          <td>
+            <button class="btn btn-secondary btn-sm" onclick="loadHistoricalSnapshot('${s.cycle_id}')">View Details</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function loadHistoricalSnapshot(cycleId) {
+      // Change to the historical cycle context and switch to settlement page
+      const select = document.getElementById('cycle-select');
+      select.value = cycleId;
+      await changeWorkingCycle(cycleId);
+      switchTab('settlement');
+    }
+
+    // -------------------------------------------------------------
+    // CYCLE MODAL HANDLERS
+    // -------------------------------------------------------------
+    function openCycleModal() {
+      document.getElementById('cycle-form').reset();
+      document.getElementById('cycle-start-date').value = new Date().toISOString().split('T')[0];
+      openModal('modal-cycle');
+    }
+
+    async function handleCycleSubmit(e) {
+      e.preventDefault();
+
+      const newCycle = {
+        name: document.getElementById('cycle-name').value,
+        start_date: document.getElementById('cycle-start-date').value,
+        end_date: document.getElementById('cycle-end-date').value || null,
+        status: 'open'
+      };
+
+      const savedCycle = await dataService.createCycle(newCycle);
+      if (savedCycle) {
+        closeModal('modal-cycle');
+        
+        // Handle Rollover of funds from previous active cycle
+        const lastCycle = cyclesList.find(c => c.status === 'settled');
+        if (lastCycle && calculatedOutput) {
+          // Rollover fund balances
+          const prevFunds = await dataService.getFunds(lastCycle.id);
+          const prevExpenses = await dataService.getExpenses(lastCycle.id);
+
+          // Re-calculate the remaining fund balances of the last cycle
+          const balances = {};
+          prevFunds.forEach(f => {
+            balances[f.name] = Number(f.opening_balance);
+          });
+          prevExpenses.forEach(exp => {
+            if (balances[exp.fund_name] !== undefined) {
+              balances[exp.fund_name] -= Number(exp.amount);
+            }
+          });
+
+          // Insert rolled over funds into new cycle
+          for (const [name, remainingBal] of Object.entries(balances)) {
+            await dataService.saveFund({
+              cycle_id: savedCycle.id,
+              name: name,
+              opening_balance: remainingBal
+            });
+          }
+        } else {
+          // If no previous settled cycle exists, create a default "Old Company Balance" fund
+          await dataService.saveFund({
+            cycle_id: savedCycle.id,
+            name: "Old Company Balance",
+            opening_balance: 0
+          });
+        }
+
+        // Refresh dropdown
+        await refreshCyclesDropdown();
+        // Select the newly created cycle
+        document.getElementById('cycle-select').value = savedCycle.id;
+        await changeWorkingCycle(savedCycle.id);
+      } else {
+        alert("Failed to create cycle!");
+      }
+    }
+
+    // -------------------------------------------------------------
+    // DB CONFIG MODAL HANDLERS
+    // -------------------------------------------------------------
+    function openDbSettingsModal() {
+      document.getElementById('db-url-input').value = localStorage.getItem(DB_STORAGE_KEY_URL) || '';
+      document.getElementById('db-key-input').value = localStorage.getItem(DB_STORAGE_KEY_KEY) || '';
+      openModal('modal-db-settings');
+    }
+
+    function saveDbSettings() {
+      const url = document.getElementById('db-url-input').value.trim();
+      const key = document.getElementById('db-key-input').value.trim();
+
+      if (url && key) {
+        localStorage.setItem(DB_STORAGE_KEY_URL, url);
+        localStorage.setItem(DB_STORAGE_KEY_KEY, key);
+        closeModal('modal-db-settings');
+        window.location.reload();
+      } else {
+        alert("Please enter both Supabase URL and Anon Key!");
+      }
+    }
+
+    function setOfflineMode() {
+      localStorage.removeItem(DB_STORAGE_KEY_URL);
+      localStorage.removeItem(DB_STORAGE_KEY_KEY);
+      closeModal('modal-db-settings');
+      window.location.reload();
+    }
+  </script>
+</body>
+</html>
